@@ -5,7 +5,7 @@ namespace Recipefy.Data;
 /// <summary>Hard-coded sample recipes used while the app is UI-only (no database yet).</summary>
 public static class MockRecipes
 {
-    public static IReadOnlyList<Recipe> All { get; } =
+    public static IReadOnlyList<RecipeView> All { get; } =
     [
         new(
             Slug: "lemon-ricotta-pasta",
@@ -155,6 +155,6 @@ public static class MockRecipes
             ]),
     ];
 
-    public static Recipe? FindBySlug(string slug) =>
+    public static RecipeView? FindBySlug(string slug) =>
         All.FirstOrDefault(recipe => recipe.Slug == slug);
 }

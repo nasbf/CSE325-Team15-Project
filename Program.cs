@@ -12,6 +12,12 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Recipe pages run in long-lived interactive circuits, so they get a short-lived DbContext per operation from this factory.
+builder.Services.AddDbContextFactory<ApplicationDbContext>(
+    options => options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")),
+    ServiceLifetime.Scoped);
+builder.Services.AddScoped<RecipeService>();
+
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
     {

@@ -1,0 +1,74 @@
+@page "/recipes/{Slug}/edit"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+@attribute [Authorize]
+@inject RecipeService Recipes
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+
+@if (input is not null)
+{
+    <PageTitle>Edit recipe — Recipefy</PageTitle>
+
+    <RecipeFormPage Model="input"
+                    Eyebrow="MAKE IT EVEN BETTER"
+                    Heading="Make it your own."
+                    Intro="Change anything you like. Your updates save to the same recipe."
+                    BreadcrumbLabel="Edit recipe"
+                    SubmitLabel="Save changes"
+                    CancelHref="@($"/recipes/{Slug}")"
+                    OnSave="Save"
+                    Saving="saving"
+                    SaveError="@saveError" />
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+
+    private RecipeInput? input;
+    private string? userId;
+    private bool saving;
+    private string? saveError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        // Only the owner can edit; anyone else (or a missing recipe) gets the not-found page.
+        var recipe = await Recipes.GetBySlugAsync(Slug);
+        if (recipe is null || userId is null || recipe.OwnerId != userId)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        input = RecipeInput.FromRecipe(recipe);
+    }
+
+    private async Task Save()
+    {
+        if (userId is null || input is null) return;
+
+        saving = true;
+        saveError = null;
+
+        try
+        {
+            var updated = await Recipes.UpdateAsync(Slug, userId, input);
+            if (!updated)
+            {
+                Navigation.NotFound();
+                return;
+            }
+
+            Navigation.NavigateTo($"/recipes/{Slug}");
+        }
+        catch (DbUpdateException)
+        {
+            saveError = "We couldn't save your changes. Please try again.";
+            saving = false;
+        }
+    }
+}

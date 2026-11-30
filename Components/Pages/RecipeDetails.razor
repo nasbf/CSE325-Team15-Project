@@ -1,5 +1,8 @@
 @page "/recipes/{Slug}"
+@using System.Security.Claims
 @inject NavigationManager Navigation
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject RecipeService Recipes
 
 @if (recipe is not null)
 {
@@ -10,50 +13,107 @@
             <Brand Class="auth-brand" IconName="ChefHat" />
             <div class="detail-header-actions">
                 <a class="auth-back" href="/dashboard"><Icon Name="ArrowLeft" Size="15" /> Recipe box</a>
-                <a class="detail-signin" href="/sign-in">Sign in <Icon Name="ArrowRight" Size="14" /></a>
+                @if (userId is null)
+                {
+                    <a class="detail-signin" href="/sign-in">Sign in <Icon Name="ArrowRight" Size="14" /></a>
+                }
             </div>
         </header>
         <div class="detail-wrap">
             <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="/dashboard">Your kitchen</a><span>/</span><span>@recipe.Category</span><span>/</span><span aria-current="page">@recipe.Title</span></nav>
             <section class="detail-hero">
-                <div class="detail-photo"><img src="@recipe.Image" alt="@recipe.Title" /></div>
+                <div class="detail-photo">
+                    @if (!string.IsNullOrEmpty(recipe.Image))
+                    {
+                        <img src="@recipe.Image" alt="@recipe.Title" />
+                    }
+                    else
+                    {
+                        <span class="photo-placeholder" aria-hidden="true"><Icon Name="ChefHat" Size="56" /></span>
+                    }
+                </div>
                 <div class="detail-intro">
                     <span class="photo-tag @recipe.Color">@recipe.Tag</span>
                     <div class="detail-category">@recipe.Category.ToUpperInvariant() <span>·</span> RECIPEFY KITCHEN</div>
                     <h1>@recipe.Title</h1>
-                    <p class="detail-description">@recipe.Description</p>
+                    @if (!string.IsNullOrWhiteSpace(recipe.Description))
+                    {
+                        <p class="detail-description">@recipe.Description</p>
+                    }
                     <div class="detail-rating"><Icon Name="Star" Size="15" Fill="currentColor" /><strong>@recipe.Rating</strong><span>from the Sage kitchen</span></div>
-                    <div class="detail-facts">
-                        <span><Icon Name="Clock3" Size="17" /><span><small>READY IN</small><b>@recipe.Time</b></span></span>
-                        <span><Icon Name="Users" Size="17" /><span><small>MAKES</small><b>@recipe.Servings servings</b></span></span>
-                    </div>
+                    @if (recipe.Time is not null || recipe.Servings is not null)
+                    {
+                        <div class="detail-facts">
+                            @if (recipe.Time is not null)
+                            {
+                                <span><Icon Name="Clock3" Size="17" /><span><small>READY IN</small><b>@recipe.Time</b></span></span>
+                            }
+                            @if (recipe.Servings is not null)
+                            {
+                                <span><Icon Name="Users" Size="17" /><span><small>MAKES</small><b>@recipe.Servings servings</b></span></span>
+                            }
+                        </div>
+                    }
                     <div class="detail-actions">
-                        <a class="detail-save" href="/sign-in"><Icon Name="Heart" Size="16" /> Sign in to save</a>
-                        <a class="detail-collection" href="/sign-in"><Icon Name="Bookmark" Size="16" /> Sign in to organize</a>
+                        @if (isOwner)
+                        {
+                            <a class="detail-save" href="/recipes/@recipe.Slug/edit"><Icon Name="Pencil" Size="16" /> Edit recipe</a>
+                            <button type="button" class="detail-collection detail-delete" @onclick="() => confirmingDelete = true"><Icon Name="Trash2" Size="16" /> Delete</button>
+                        }
+                        else
+                        {
+                            <a class="detail-save" href="/sign-in"><Icon Name="Heart" Size="16" /> Sign in to save</a>
+                            <a class="detail-collection" href="/sign-in"><Icon Name="Bookmark" Size="16" /> Sign in to organize</a>
+                        }
                     </div>
+                    @if (isOwner && confirmingDelete)
+                    {
+                        <div class="delete-confirm" role="alertdialog" aria-labelledby="delete-title">
+                            <strong id="delete-title">Delete this recipe?</strong>
+                            <p>This can't be undone.</p>
+                            <div class="delete-confirm-actions">
+                                <button type="button" class="delete-confirm-yes" @onclick="DeleteRecipe">Yes, delete it</button>
+                                <button type="button" class="delete-confirm-no" @onclick="() => confirmingDelete = false">Keep it</button>
+                            </div>
+                        </div>
+                    }
                 </div>
             </section>
             <section class="recipe-body">
                 <div class="ingredients-panel">
                     <div class="recipe-section-heading"><span>01</span><h2>What you'll need</h2></div>
                     <p class="section-note">A little prep, a lot of delicious.</p>
-                    <ul class="ingredients-list">
-                        @foreach (var ingredient in recipe.Ingredients)
-                        {
-                            <li><span class="ingredient-bullet" aria-hidden="true"></span>@ingredient</li>
-                        }
-                    </ul>
+                    @if (recipe.Ingredients.Count == 0)
+                    {
+                        <p class="section-note">No ingredients listed yet.</p>
+                    }
+                    else
+                    {
+                        <ul class="ingredients-list">
+                            @foreach (var ingredient in recipe.Ingredients)
+                            {
+                                <li><span class="ingredient-bullet" aria-hidden="true"></span>@ingredient</li>
+                            }
+                        </ul>
+                    }
                     <div class="ingredient-tip"><span>GOOD TO KNOW</span><p>Gather and prep everything before you begin. Cooking feels easier when the little things are ready.</p></div>
                 </div>
                 <div class="instructions-panel">
                     <div class="recipe-section-heading"><span>02</span><h2>Let's make it</h2></div>
                     <p class="section-note">Take your time and enjoy the little things.</p>
-                    <ol class="instructions-list">
-                        @for (var i = 0; i < recipe.Instructions.Count; i++)
-                        {
-                            <li><span class="step-number">@((i + 1).ToString("00"))</span><p>@recipe.Instructions[i]</p></li>
-                        }
-                    </ol>
+                    @if (recipe.Instructions.Count == 0)
+                    {
+                        <p class="section-note">No steps written yet.</p>
+                    }
+                    else
+                    {
+                        <ol class="instructions-list">
+                            @for (var i = 0; i < recipe.Instructions.Count; i++)
+                            {
+                                <li><span class="step-number">@((i + 1).ToString("00"))</span><p>@recipe.Instructions[i]</p></li>
+                            }
+                        </ol>
+                    }
                     <div class="recipe-endnote"><span class="endnote-flower"><Icon Name="Sparkles" Size="16" /></span><p>Made with care. Serve it up while it's warm.</p></div>
                 </div>
             </section>
@@ -65,15 +125,37 @@
 @code {
     [Parameter] public string Slug { get; set; } = "";
 
-    private Recipe? recipe;
+    private RecipeView? recipe;
+    private string? userId;
+    private bool isOwner;
+    private bool confirmingDelete;
+    private bool deleting;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        recipe = MockRecipes.FindBySlug(Slug);
+        confirmingDelete = false;
+
+        // Saved recipes first, then the sample recipes linked from the landing page.
+        var saved = await Recipes.GetBySlugAsync(Slug);
+        recipe = saved is not null ? RecipeView.From(saved) : MockRecipes.FindBySlug(Slug);
 
         if (recipe is null)
         {
             Navigation.NotFound();
+            return;
         }
+
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        userId = user.Identity?.IsAuthenticated == true ? user.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+        isOwner = userId is not null && recipe.OwnerId == userId;
+    }
+
+    private async Task DeleteRecipe()
+    {
+        if (!isOwner || userId is null || deleting) return;
+
+        deleting = true;
+        await Recipes.DeleteAsync(Slug, userId);
+        Navigation.NavigateTo("/dashboard");
     }
 }
