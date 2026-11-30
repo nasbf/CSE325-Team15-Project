@@ -178,7 +178,7 @@
 
         if (result.Succeeded)
         {
-            Navigation.NavigateTo("/sign-in");
+            Navigation.NavigateTo("/sign-in", forceLoad: true);
         }
         else
         {
@@ -190,7 +190,7 @@
     }
     private async Task LoginUser()
 {
-    // Buscar al usuario por su correo electrónico
+    
     var user = await UserManager.FindByEmailAsync(loginModel.Email);
 
     if (user is null)
@@ -199,7 +199,7 @@
         return;
     }
 
-    // Comprobar la contraseña e iniciar sesión
+    // test the password using SignInManager
     var result = await SignInManager.PasswordSignInAsync(
         user,
         loginModel.Password,
@@ -209,7 +209,7 @@
 
     if (result.Succeeded)
     {
-        Navigation.NavigateTo("/dashboard");
+        Navigation.NavigateTo("/dashboard", forceLoad: true);
     }
     else
     {
