@@ -1,14 +1,25 @@
 <article class="recipe-card">
     <div class="recipe-photo">
         <a class="recipe-image-link" href="/recipes/@Recipe.Slug" aria-label="View @Recipe.Title">
-            <img src="@Recipe.Image" alt="@Recipe.Title" loading="lazy" />
+            @if (!string.IsNullOrEmpty(Recipe.Image))
+            {
+                <img src="@Recipe.Image" alt="@Recipe.Title" loading="lazy" />
+            }
+            else
+            {
+                <span class="photo-placeholder" aria-hidden="true"><Icon Name="ChefHat" Size="30" /></span>
+            }
             <span class="photo-tag @Recipe.Color">@Recipe.Tag</span>
         </a>
         <button type="button" class="save-button" aria-label="Save @Recipe.Title"><Icon Name="Heart" Size="17" /></button>
     </div>
     <div class="recipe-info">
         <div class="recipe-meta">
-            <span>@Recipe.Category</span><span class="meta-dot">·</span><span><Icon Name="Clock3" Size="13" />@Recipe.Time</span>
+            <span>@Recipe.Category</span>
+            @if (Recipe.Time is not null)
+            {
+                <span class="meta-dot">·</span><span><Icon Name="Clock3" Size="13" />@Recipe.Time</span>
+            }
             <span class="rating"><Icon Name="Star" Size="12" Fill="currentColor" />@Recipe.Rating</span>
         </div>
         <h3><a href="/recipes/@Recipe.Slug">@Recipe.Title</a></h3>
@@ -16,5 +27,5 @@
 </article>
 
 @code {
-    [Parameter, EditorRequired] public Recipe Recipe { get; set; } = default!;
+    [Parameter, EditorRequired] public RecipeView Recipe { get; set; } = default!;
 }
