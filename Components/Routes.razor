@@ -3,11 +3,18 @@
 <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
-            <NotAuthorized>
-                <p>You do not have permission to access this page. Please sign in.</p>
+            <NotAuthorized Context="authState">
+                @if (authState.User.Identity?.IsAuthenticated == true)
+                {
+                    <p class="route-status">You don't have access to this page.</p>
+                }
+                else
+                {
+                    <RedirectToSignIn />
+                }
             </NotAuthorized>
             <Authorizing>
-                <p>Verifying session...</p>
+                <p class="route-status">Checking your session...</p>
             </Authorizing>
         </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />

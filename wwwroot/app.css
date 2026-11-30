@@ -131,3 +131,4 @@ h1:focus { outline: none; }
 .blazor-error-boundary::after { content: "An error has occurred." }
 
 .validation-message, .text-danger { color: #c24e3d; font-size: 10px; }
+.route-status { min-height: 100vh; display: grid; place-items: center; background: #fbfaf6; color: #858b80; font-size: 12px; }
