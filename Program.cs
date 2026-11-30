@@ -36,6 +36,13 @@ builder.Services.AddRazorComponents()
 
 var app = builder.Build();
 
+// Opt-in (used by the end-to-end tests): create/upgrade the SQLite database on startup.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
@@ -53,5 +60,12 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+// Binding the posted form makes ASP.NET Core require an antiforgery token, so other sites can't sign users out.
+app.MapPost("/sign-out", async (SignInManager<IdentityUser> signInManager, IFormCollection form) =>
+{
+    await signInManager.SignOutAsync();
+    return Results.LocalRedirect("/");
+}).RequireAuthorization();
 
 app.Run();

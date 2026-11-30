@@ -47,6 +47,10 @@
             <div class="top-actions">
                 <button type="button" class="icon-action" aria-label="Notifications"><Icon Name="Bell" Size="18" /><i></i></button>
                 <button type="button" class="help-button"><Icon Name="CircleHelp" Size="16" /> Help</button>
+                <form method="post" action="/sign-out" class="signout-form">
+                    <AntiforgeryToken />
+                    <button type="submit" class="signout-button"><Icon Name="LogOut" Size="16" /> Sign out</button>
+                </form>
                 @if (!string.IsNullOrEmpty(userName))
                 {
                     <span class="top-avatar">@userName[0].ToString().ToUpper()</span>
