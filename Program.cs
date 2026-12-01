@@ -40,7 +40,8 @@ var app = builder.Build();
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+    await DatabaseInitializer.InitializeAsync(
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
 }
 
 // Configure the HTTP request pipeline.

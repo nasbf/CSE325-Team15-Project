@@ -1,0 +1,151 @@
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext DbContext
+
+@if (_isLoading)
+{
+    <p role="status">Loading ingredients...</p>
+}
+else if (_ingredients.Count == 0)
+{
+    <p>No ingredients have been added to this recipe yet.</p>
+}
+else
+{
+    <ul class="ingredients-list">
+        @foreach (var ingredient in _ingredients)
+        {
+            var isAlreadyOwned = _alreadyHave.GetValueOrDefault(ingredient.Id);
+            <li class="@(isAlreadyOwned ? "ingredient-already-owned" : null)">
+                @if (_isSelecting)
+                {
+                    <label class="ingredient-selection">
+                        <input type="checkbox"
+                               checked="@isAlreadyOwned"
+                               @onchange="args => SetAlreadyHave(ingredient.Id, args.Value)" />
+                        <span>
+                            @ingredient.DisplayText
+                            <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                        </span>
+                    </label>
+                }
+                else
+                {
+                    <span class="ingredient-bullet" aria-hidden="true"></span>
+                    <span>
+                        @ingredient.DisplayText
+                        <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                    </span>
+                }
+            </li>
+        }
+    </ul>
+
+    @if (_uncheckedPreview is not null)
+    {
+        <section class="unchecked-ingredient-preview" aria-live="polite">
+            <h3>Ingredients to shop for</h3>
+            <p>This is a preview; it isn't saved to a shopping list yet.</p>
+            @if (_uncheckedPreview.Count == 0)
+            {
+                <p>Everything is marked as already on hand.</p>
+            }
+            else
+            {
+                <ul class="ingredients-list">
+                    @foreach (var ingredient in _uncheckedPreview)
+                    {
+                        <li>
+                            <span class="ingredient-bullet" aria-hidden="true"></span>
+                            <span>
+                                @ingredient.DisplayText
+                                <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+            <button type="button" class="ingredient-list-cancel" @onclick="EditSelection">
+                Edit selection
+            </button>
+        </section>
+    }
+    else if (_isSelecting)
+    {
+        <div class="ingredient-list-actions">
+            <button type="button" class="ingredient-list-action" @onclick="ShowUncheckedIngredients">
+                Show unchecked ingredients (@UncheckedCount)
+            </button>
+            <button type="button" class="ingredient-list-cancel" @onclick="CancelSelecting">
+                Cancel
+            </button>
+        </div>
+    }
+    else
+    {
+        <button type="button" class="ingredient-list-action" @onclick="StartSelecting">
+            Mark ingredients you already have
+        </button>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int RecipeId { get; set; }
+
+    private List<RecipeIngredient> _ingredients = [];
+    private List<RecipeIngredient>? _uncheckedPreview;
+    private readonly Dictionary<int, bool> _alreadyHave = [];
+    private bool _isSelecting;
+    private bool _isLoading;
+
+    private int UncheckedCount => _ingredients.Count(item => !_alreadyHave.GetValueOrDefault(item.Id));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _isLoading = true;
+
+        _ingredients = await DbContext.RecipeIngredients
+            .AsNoTracking()
+            .Where(item => item.RecipeId == RecipeId)
+            .Include(item => item.Ingredient)
+            .OrderBy(item => item.Id)
+            .ToListAsync();
+
+        _alreadyHave.Clear();
+        _uncheckedPreview = null;
+        _isSelecting = false;
+        _isLoading = false;
+    }
+
+    private void StartSelecting()
+    {
+        _alreadyHave.Clear();
+        _isSelecting = true;
+    }
+
+    private void SetAlreadyHave(int ingredientId, object? value)
+    {
+        _alreadyHave[ingredientId] = value is bool isChecked && isChecked;
+    }
+
+    private void ShowUncheckedIngredients()
+    {
+        _uncheckedPreview = _ingredients
+            .Where(item => !_alreadyHave.GetValueOrDefault(item.Id))
+            .ToList();
+        _isSelecting = false;
+    }
+
+    private void EditSelection()
+    {
+        _uncheckedPreview = null;
+        _isSelecting = true;
+    }
+
+    private void CancelSelecting()
+    {
+        _alreadyHave.Clear();
+        _uncheckedPreview = null;
+        _isSelecting = false;
+    }
+}
