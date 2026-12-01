@@ -12,6 +12,12 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Recipe pages run in long-lived interactive circuits, so they get a short-lived DbContext per operation from this factory.
+builder.Services.AddDbContextFactory<ApplicationDbContext>(
+    options => options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")),
+    ServiceLifetime.Scoped);
+builder.Services.AddScoped<RecipeService>();
+
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
     {
@@ -41,6 +47,13 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+}
+
+// Opt-in (on in Development): fill an empty database with demo cooks and recipes.
+if (app.Configuration.GetValue<bool>("Database:Seed"))
+{
+    using var scope = app.Services.CreateScope();
+    await SeedData.InitializeAsync(scope.ServiceProvider);
 }
 
 // Configure the HTTP request pipeline.

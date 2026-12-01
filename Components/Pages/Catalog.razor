@@ -1,0 +1,110 @@
+@page "/catalog"
+@using System.Security.Claims
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject RecipeService Recipes
+@inject NavigationManager Navigation
+
+<PageTitle>Recipe catalog — Recipefy</PageTitle>
+
+<main class="detail-page">
+    <header class="detail-header">
+        <Brand Class="auth-brand" IconName="ChefHat" />
+        <div class="detail-header-actions">
+            @if (userId is null)
+            {
+                <a class="auth-back" href="/"><Icon Name="ArrowLeft" Size="15" /> Home</a>
+                <a class="detail-signin" href="/sign-in?ReturnUrl=%2Fcatalog">Sign in <Icon Name="ArrowRight" Size="14" /></a>
+            }
+            else
+            {
+                <a class="auth-back" href="/dashboard"><Icon Name="ArrowLeft" Size="15" /> Your recipe box</a>
+            }
+        </div>
+    </header>
+    <div class="detail-wrap">
+        <section class="catalog-heading">
+            <div class="eyebrow section-eyebrow">THE GLOBAL CATALOG</div>
+            <h1>Recipes shared by everyone</h1>
+            <p>Discover what other home cooks are making, and heart the ones you want to keep.</p>
+        </section>
+        <div class="toolbar">
+            <div class="category-tabs" role="tablist" aria-label="Filter by category">
+                @foreach (var category in Categories)
+                {
+                    <button type="button" role="tab" aria-selected="@(category == selectedCategory)" class="@(category == selectedCategory ? "selected" : null)" @onclick="() => selectedCategory = category">@category</button>
+                }
+            </div>
+            <div class="tool-actions">
+                <label class="search-box"><Icon Name="Search" Size="16" /><input aria-label="Search the catalog" placeholder="Find a recipe..." @bind="searchText" @bind:event="oninput" /></label>
+            </div>
+        </div>
+        @if (recipes.Count == 0)
+        {
+            <div class="empty-state">
+                <div class="empty-icon"><Icon Name="Globe" Size="22" /></div>
+                <h3>Nothing has been shared yet</h3>
+                <p>Be the first: share one of your recipes to the catalog.</p>
+                <a href="/recipes/new">Add a recipe →</a>
+            </div>
+        }
+        else if (!VisibleRecipes.Any())
+        {
+            <div class="empty-state">
+                <div class="empty-icon"><Icon Name="ListFilter" Size="22" /></div>
+                <h3>No recipes found just yet</h3>
+                <p>Try another category or search for something different.</p>
+                <button type="button" @onclick="ShowAll">Show all recipes</button>
+            </div>
+        }
+        else
+        {
+            <div class="recipe-grid">
+                @foreach (var recipe in VisibleRecipes)
+                {
+                    <RecipeCard Recipe="recipe" OnToggleFavorite="ToggleFavorite" ShowAuthor="true" />
+                }
+            </div>
+        }
+    </div>
+</main>
+
+@code {
+    private const string AllCategories = "All recipes";
+    private static readonly string[] Categories = [AllCategories, .. RecipeCategories.All];
+
+    private string? userId;
+    private string selectedCategory = AllCategories;
+    private string searchText = string.Empty;
+    private List<RecipeView> recipes = [];
+
+    private IEnumerable<RecipeView> VisibleRecipes => recipes.Where(recipe =>
+        (selectedCategory == AllCategories || recipe.Category == selectedCategory)
+        && recipe.Title.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        userId = user.Identity?.IsAuthenticated == true ? user.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+
+        recipes = await Recipes.GetPublicAsync(userId);
+    }
+
+    private async Task ToggleFavorite(RecipeView recipe)
+    {
+        // Browsing is open to everyone, but hearting needs an account: sign in, then come back here.
+        if (userId is null)
+        {
+            Navigation.NavigateTo("/sign-in?ReturnUrl=%2Fcatalog", forceLoad: true);
+            return;
+        }
+
+        await Recipes.SetFavoriteAsync(userId, recipe.Slug, !recipe.IsFavorite);
+        recipes = await Recipes.GetPublicAsync(userId);
+    }
+
+    private void ShowAll()
+    {
+        selectedCategory = AllCategories;
+        searchText = string.Empty;
+    }
+}
