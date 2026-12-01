@@ -25,6 +25,9 @@ public class RecipeInput
     [RegularExpression(@"^https?://\S+$", ErrorMessage = "Enter a full web address that starts with http:// or https://.")]
     public string? ImageUrl { get; set; }
 
+    /// <summary>Share the recipe to the global catalog. Off (private) unless the owner opts in.</summary>
+    public bool IsPublic { get; set; }
+
     public List<string> Ingredients { get; set; } = [""];
 
     public List<string> Instructions { get; set; } = [""];
@@ -37,6 +40,7 @@ public class RecipeInput
         Minutes = recipe.Minutes,
         Servings = recipe.Servings,
         ImageUrl = recipe.ImageUrl,
+        IsPublic = recipe.IsPublic,
         Ingredients = recipe.Ingredients.Count > 0 ? [.. recipe.Ingredients] : [""],
         Instructions = recipe.Instructions.Count > 0 ? [.. recipe.Instructions] : [""],
     };

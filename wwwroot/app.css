@@ -149,3 +149,19 @@ h1:focus { outline: none; }
 .create-field .validation-message, .create-photo-error .validation-message { margin-top: -2px; }
 .weekly-card a { display: inline-block; padding: 0; margin-top: 11px; color: #a75e2e; font-size: 10px; font-weight: 700; text-decoration: none; }
 .weekly-card a span { margin-left: 5px; }
+.filter-button[aria-pressed="true"] { border-color: #bcd0bf; background: #edf3ed; color: #315b45; }
+.recipe-author { margin: 5px 0 0; color: #8f968b; font-size: 9px; }
+.recipe-visibility { color: #5f8a66; font-weight: 600; }
+.create-field.create-share { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; cursor: pointer; }
+.create-share input[type="checkbox"] { flex: 0 0 auto; width: 16px; height: 16px; min-height: 0; padding: 0; margin-top: 2px; accent-color: #315b45; }
+.create-share > span { display: flex; flex-direction: column; gap: 3px; }
+.create-share strong { color: #4c554b; font-size: 10px; font-weight: 650; }
+.detail-badges { display: flex; align-items: center; gap: 8px; }
+.detail-badges .photo-tag { position: static; display: inline-flex; }
+.visibility-pill { padding: 5px 8px; border-radius: 5px; font-size: 8px; font-weight: 650; }
+.visibility-pill.public { background: #eaf2e8; color: #45664a; }
+.visibility-pill.private { background: #f3efe6; color: #8a7a55; }
+.detail-actions .detail-favorite[aria-pressed="true"] { color: #d4775e; border-color: #f0d2c9; }
+.catalog-heading { padding: 6px 0 22px; }
+.catalog-heading h1 { margin: 9px 0 7px; }
+.catalog-heading p { margin: 0; color: #858b80; font-size: 11px; }

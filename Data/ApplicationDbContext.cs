@@ -14,6 +14,8 @@ namespace Recipefy.Data
 
         public DbSet<Recipe> Recipes => Set<Recipe>();
 
+        public DbSet<Favorite> Favorites => Set<Favorite>();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -33,6 +35,23 @@ namespace Recipefy.Data
                 recipe.HasOne<IdentityUser>()
                     .WithMany()
                     .HasForeignKey(r => r.OwnerId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<Favorite>(favorite =>
+            {
+                // One favorite per user and recipe.
+                favorite.HasKey(f => new { f.UserId, f.RecipeId });
+                favorite.HasIndex(f => f.RecipeId);
+
+                // Deleting a user or a recipe removes the favorites that point at it.
+                favorite.HasOne<IdentityUser>()
+                    .WithMany()
+                    .HasForeignKey(f => f.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                favorite.HasOne<Recipe>()
+                    .WithMany()
+                    .HasForeignKey(f => f.RecipeId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
         }

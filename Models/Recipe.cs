@@ -23,6 +23,9 @@ public class Recipe
 
     public string? ImageUrl { get; set; }
 
+    /// <summary>Shared with everyone: listed in the global catalog and viewable by anyone. Private (false) recipes are visible to their owner only.</summary>
+    public bool IsPublic { get; set; }
+
     public List<string> Ingredients { get; set; } = [];
 
     public List<string> Instructions { get; set; } = [];
