@@ -12,11 +12,38 @@
 Requires the .NET 10 SDK and the `dotnet-ef` tool.
 
 ```bash
-dotnet ef database update   # creates recipefy.db (SQLite) and applies the Identity migration
+dotnet ef database update   # creates recipefy.db (SQLite) and applies every migration
 dotnet run
 ```
 
 Run `dotnet ef database update` once after cloning and again whenever a new migration is added; it is not applied automatically.
+
+### Updating your database after pulling new code
+
+`recipefy.db` is a local SQLite file that is not committed to git. When the data model changes, the change comes as a *migration* in `Migrations/`, and every developer has to apply it to their own database after pulling:
+
+1. Stop the running app (Ctrl+C).
+2. Run `dotnet ef database update` from the folder you run the app from.
+3. Start the app again with `dotnet run`.
+
+Your existing users and recipes are kept. If you see errors such as `no such table: Recipes` or `no such column: IsPublic`, this step was skipped.
+
+What the current migrations add:
+
+| Migration | What it does to an existing database |
+|---|---|
+| `InitialIdentity` | Users and sign-in tables. |
+| `AddRecipes` | A `Recipes` table. Each recipe belongs to a user. |
+| `AddCatalogAndFavorites` | An `IsPublic` column on recipes and a `Favorites` table. **Existing recipes become private**, so nothing is shared by surprise. Edit a recipe and tick "Share to the global catalog" to publish it. |
+
+To start over with an empty database (this deletes all local users and recipes):
+
+```bash
+rm -f recipefy.db recipefy.db-shm recipefy.db-wal
+dotnet ef database update
+```
+
+Each git worktree or clone has its own `recipefy.db` (the file lives in the folder you run the app from), so run `dotnet ef database update` in each one you use.
 
 ## End-to-end tests
 
