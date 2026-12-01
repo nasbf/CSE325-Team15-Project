@@ -49,6 +49,13 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
 }
 
+// Opt-in (on in Development): fill an empty database with demo cooks and recipes.
+if (app.Configuration.GetValue<bool>("Database:Seed"))
+{
+    using var scope = app.Services.CreateScope();
+    await SeedData.InitializeAsync(scope.ServiceProvider);
+}
+
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

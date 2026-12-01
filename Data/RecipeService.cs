@@ -171,7 +171,7 @@ public class RecipeService(IDbContextFactory<ApplicationDbContext> dbFactory)
         return slug;
     }
 
-    private static string Slugify(string title)
+    public static string Slugify(string title)
     {
         var letters = new StringBuilder();
         foreach (var character in title.Normalize(NormalizationForm.FormD))

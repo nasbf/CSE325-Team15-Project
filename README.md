@@ -45,6 +45,19 @@ dotnet ef database update
 
 Each git worktree or clone has its own `recipefy.db` (the file lives in the folder you run the app from), so run `dotnet ef database update` in each one you use.
 
+### Demo data (seed)
+
+When you run the app in Development (`dotnet run` does), it fills in demo accounts and recipes (`Data/SeedData.cs`). All four accounts use the password `Qwerty12345.`:
+
+| Username | Email |
+|---|---|
+| santi | santi.chaparro280@gmail.com |
+| maureyes | maureyes.dev@gmail.com |
+| lmvt | lmvt.07@gmail.com |
+| nasbf | nasbf@gmail.com |
+
+Each one gets 10 recipes: 8 public (they show in the catalog) and 2 private. The seed only adds what is missing: it never duplicates anything on restart, and it leaves alone any of these accounts that already has recipes. If you already signed up with one of these emails, that account keeps its password and gets the 10 recipes only if it has none. To turn it off, set `Database:Seed` to `false` in `appsettings.Development.json`.
+
 ## End-to-end tests
 
 Playwright (C#) tests in `tests/Recipefy.EndToEnd` drive the real app in a browser: sign-up, sign-in, sign-out and protected routes, plus a smoke test of the public pages. Each run starts the app on a free port with a throwaway SQLite database, so your own `recipefy.db` is never touched.
