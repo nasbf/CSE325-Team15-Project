@@ -30,6 +30,10 @@
                         <label class="create-field"><span><Icon Name="Clock3" Size="14" /> Prep &amp; cook time</span><span class="create-inline-input"><InputNumber id="recipe-minutes" @bind-Value="Model.Minutes" min="1" max="1440" placeholder="30" /><span>minutes</span></span><ValidationMessage For="() => Model.Minutes" /></label>
                         <label class="create-field"><span><Icon Name="Users" Size="14" /> Servings</span><span class="create-inline-input"><InputNumber id="recipe-servings" @bind-Value="Model.Servings" min="1" max="100" placeholder="4" /><span>people</span></span><ValidationMessage For="() => Model.Servings" /></label>
                     </div>
+                    <label class="create-field create-field-wide create-share">
+                        <InputCheckbox id="recipe-public" @bind-Value="Model.IsPublic" />
+                        <span><strong>Share to the global catalog</strong><small>Anyone can find, view and favorite this recipe. Leave it off to keep the recipe private.</small></span>
+                    </label>
                 </div>
             </section>
             <section class="create-section">

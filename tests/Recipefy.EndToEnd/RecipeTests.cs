@@ -3,20 +3,8 @@ using Microsoft.Playwright;
 
 namespace Recipefy.EndToEnd;
 
-public class RecipeTests : E2ETest
+public class RecipeTests : RecipeTestBase
 {
-    private record RecipeDraft(
-        string Title,
-        string Category = "Dinner",
-        string? Description = null,
-        int? Minutes = null,
-        int? Servings = null,
-        string[]? Ingredients = null,
-        string[]? Steps = null)
-    {
-        public static RecipeDraft New(string name, string category = "Dinner") => new($"{name} {Guid.NewGuid():N}"[..(name.Length + 9)], category);
-    }
-
     // ---------- create ----------
 
     [Test]
@@ -157,10 +145,10 @@ public class RecipeTests : E2ETest
     }
 
     [Test]
-    public async Task Anyone_with_the_link_can_open_a_recipe_but_only_the_owner_sees_edit_and_delete()
+    public async Task Anyone_can_open_a_public_recipe_but_only_the_owner_sees_edit_and_delete()
     {
         await RegisterAndSignInAsync(TestUser.New());
-        var draft = RecipeDraft.New("Shared stew") with { Ingredients = ["carrots"] };
+        var draft = RecipeDraft.New("Shared stew") with { IsPublic = true, Ingredients = ["carrots"] };
         var slug = await CreateRecipeAsync(draft);
 
         var visitor = await NewVisitorPageAsync();
@@ -189,7 +177,7 @@ public class RecipeTests : E2ETest
     public async Task Another_signed_in_user_cannot_edit_someone_elses_recipe()
     {
         await RegisterAndSignInAsync(TestUser.New());
-        var draft = RecipeDraft.New("Not yours");
+        var draft = RecipeDraft.New("Not yours") with { IsPublic = true };
         var slug = await CreateRecipeAsync(draft);
 
         var (other, _) = await NewSignedInVisitorAsync();
@@ -199,7 +187,7 @@ public class RecipeTests : E2ETest
         await Expect(other.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true })).ToHaveCountAsync(0);
 
         await GotoAsync($"/recipes/{slug}/edit", other);
-        await Expect(other.GetByRole(AriaRole.Heading, new() { Name = "We couldn't find that page." })).ToBeVisibleAsync();
+        await ExpectNotFoundAsync(other);
     }
 
     [Test]
@@ -296,42 +284,5 @@ public class RecipeTests : E2ETest
 
         await GotoAsync($"/recipes/{slug}");
         await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "We couldn't find that page." })).ToBeVisibleAsync();
-    }
-
-    // ---------- helpers ----------
-
-    private ILocator RecipeCard(string title) => Page.Locator(".recipe-card").Filter(new() { HasText = title });
-
-    /// <summary>Fills the create/edit form with the draft (rows are added as needed).</summary>
-    private async Task FillRecipeFormAsync(RecipeDraft draft)
-    {
-        await Page.Locator("#recipe-title").FillAsync(draft.Title);
-        if (draft.Description is not null) await Page.Locator("#recipe-description").FillAsync(draft.Description);
-        await Page.Locator("#recipe-category").SelectOptionAsync(draft.Category);
-        if (draft.Minutes is not null) await Page.Locator("#recipe-minutes").FillAsync(draft.Minutes.ToString()!);
-        if (draft.Servings is not null) await Page.Locator("#recipe-servings").FillAsync(draft.Servings.ToString()!);
-
-        await FillRowsAsync(draft.Ingredients, "Ingredient", "Add an ingredient");
-        await FillRowsAsync(draft.Steps, "Step", "Add a step");
-    }
-
-    private async Task FillRowsAsync(string[]? rows, string label, string addButton)
-    {
-        for (var index = 0; index < (rows?.Length ?? 0); index++)
-        {
-            if (index > 0) await Page.GetByRole(AriaRole.Button, new() { Name = addButton }).ClickAsync();
-            await Page.GetByLabel($"{label} {index + 1}", new() { Exact = true }).FillAsync(rows![index]);
-        }
-    }
-
-    /// <summary>Creates the recipe through the form and returns its address (slug) once its page has opened.</summary>
-    private async Task<string> CreateRecipeAsync(RecipeDraft draft)
-    {
-        await GotoAsync("/recipes/new");
-        await FillRecipeFormAsync(draft);
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Save recipe" }).ClickAsync();
-        await Expect(Page).ToHaveURLAsync(new Regex(@"/recipes/(?!new$)[^/]+$"));
-        await Expect(Page.GetByRole(AriaRole.Heading, new() { Level = 1 })).ToHaveTextAsync(draft.Title);
-        return new Uri(Page.Url).AbsolutePath.Split('/').Last();
     }
 }

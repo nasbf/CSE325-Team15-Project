@@ -14,14 +14,19 @@ public record RecipeView(
     int? Servings,
     IReadOnlyList<string> Ingredients,
     IReadOnlyList<string> Instructions,
-    string? OwnerId = null)
+    string? OwnerId = null,
+    bool IsPublic = false,
+    string? AuthorName = null,
+    bool IsFavorite = false)
 {
     // Placeholders: users can't rate or tag recipes yet, so every saved recipe shows these so the pages
     // look like the design. Replace with real data once ratings and tags exist.
     private const string PlaceholderRating = "4.8";
     private const string PlaceholderTag = "From your kitchen";
 
-    public static RecipeView From(Recipe recipe) => new(
+    /// <param name="authorName">The owner's username, shown in the catalog.</param>
+    /// <param name="isFavorite">Whether the person viewing it has hearted it.</param>
+    public static RecipeView From(Recipe recipe, string? authorName = null, bool isFavorite = false) => new(
         Slug: recipe.Slug,
         Title: recipe.Title,
         Image: recipe.ImageUrl,
@@ -34,7 +39,10 @@ public record RecipeView(
         Servings: recipe.Servings,
         Ingredients: recipe.Ingredients,
         Instructions: recipe.Instructions,
-        OwnerId: recipe.OwnerId);
+        OwnerId: recipe.OwnerId,
+        IsPublic: recipe.IsPublic,
+        AuthorName: authorName,
+        IsFavorite: isFavorite);
 
     private static string? FormatMinutes(int? minutes) => minutes switch
     {

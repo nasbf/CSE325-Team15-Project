@@ -33,8 +33,14 @@
                     }
                 </div>
                 <div class="detail-intro">
-                    <span class="photo-tag @recipe.Color">@recipe.Tag</span>
-                    <div class="detail-category">@recipe.Category.ToUpperInvariant() <span>·</span> RECIPEFY KITCHEN</div>
+                    <div class="detail-badges">
+                        <span class="photo-tag @recipe.Color">@recipe.Tag</span>
+                        @if (isOwner)
+                        {
+                            <span class="visibility-pill @(recipe.IsPublic ? "public" : "private")">@(recipe.IsPublic ? "Public" : "Private")</span>
+                        }
+                    </div>
+                    <div class="detail-category">@recipe.Category.ToUpperInvariant() <span>·</span> @(recipe.AuthorName is null ? "RECIPEFY KITCHEN" : $"BY {recipe.AuthorName.ToUpperInvariant()}")</div>
                     <h1>@recipe.Title</h1>
                     @if (!string.IsNullOrWhiteSpace(recipe.Description))
                     {
@@ -60,10 +66,14 @@
                             <a class="detail-save" href="/recipes/@recipe.Slug/edit"><Icon Name="Pencil" Size="16" /> Edit recipe</a>
                             <button type="button" class="detail-collection detail-delete" @onclick="() => confirmingDelete = true"><Icon Name="Trash2" Size="16" /> Delete</button>
                         }
-                        else
+                        @if (CanFavorite)
                         {
-                            <a class="detail-save" href="/sign-in"><Icon Name="Heart" Size="16" /> Sign in to save</a>
-                            <a class="detail-collection" href="/sign-in"><Icon Name="Bookmark" Size="16" /> Sign in to organize</a>
+                            <button type="button" class="detail-collection detail-favorite" aria-pressed="@(recipe.IsFavorite ? "true" : "false")" @onclick="ToggleFavorite"><Icon Name="Heart" Size="16" Fill="@(recipe.IsFavorite ? "currentColor" : "none")" /> @(recipe.IsFavorite ? "Saved to favorites" : "Add to favorites")</button>
+                        }
+                        else if (userId is null)
+                        {
+                            <a class="detail-save" href="@SignInUrl"><Icon Name="Heart" Size="16" /> Sign in to save</a>
+                            <a class="detail-collection" href="@SignInUrl"><Icon Name="Bookmark" Size="16" /> Sign in to organize</a>
                         }
                     </div>
                     @if (isOwner && confirmingDelete)
@@ -128,16 +138,31 @@
     private RecipeView? recipe;
     private string? userId;
     private bool isOwner;
+    private bool isSample;
     private bool confirmingDelete;
     private bool deleting;
+
+    // Sample recipes (linked from the landing page) are not stored, so they cannot be favorited.
+    private bool CanFavorite => userId is not null && !isSample;
+
+    private string SignInUrl => $"/sign-in?ReturnUrl={Uri.EscapeDataString($"/recipes/{Slug}")}";
 
     protected override async Task OnParametersSetAsync()
     {
         confirmingDelete = false;
 
-        // Saved recipes first, then the sample recipes linked from the landing page.
-        var saved = await Recipes.GetBySlugAsync(Slug);
-        recipe = saved is not null ? RecipeView.From(saved) : MockRecipes.FindBySlug(Slug);
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        userId = user.Identity?.IsAuthenticated == true ? user.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+
+        // Saved recipes the viewer may see (their own, or public ones), then the sample recipes.
+        recipe = await Recipes.GetVisibleAsync(Slug, userId);
+        isSample = false;
+
+        if (recipe is null)
+        {
+            recipe = MockRecipes.FindBySlug(Slug);
+            isSample = recipe is not null;
+        }
 
         if (recipe is null)
         {
@@ -145,9 +170,15 @@
             return;
         }
 
-        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
-        userId = user.Identity?.IsAuthenticated == true ? user.FindFirstValue(ClaimTypes.NameIdentifier) : null;
         isOwner = userId is not null && recipe.OwnerId == userId;
+    }
+
+    private async Task ToggleFavorite()
+    {
+        if (userId is null || recipe is null || isSample) return;
+
+        await Recipes.SetFavoriteAsync(userId, Slug, !recipe.IsFavorite);
+        recipe = await Recipes.GetVisibleAsync(Slug, userId);
     }
 
     private async Task DeleteRecipe()
