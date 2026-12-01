@@ -1,0 +1,124 @@
+@page "/shopping-list"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ApplicationDbContext DbContext
+
+<PageTitle>Shopping list — Recipefy</PageTitle>
+
+<main class="create-page">
+    <header class="create-header">
+        <Brand Class="auth-brand" IconName="ChefHat" />
+        <div class="shopping-header-actions">
+            <a class="auth-back" href="/dashboard"><Icon Name="ArrowLeft" Size="15" /> Back to your kitchen</a>
+            <form method="post" action="/sign-out" class="signout-form">
+                <AntiforgeryToken />
+                <button type="submit" class="signout-button"><Icon Name="LogOut" Size="16" /> Sign out</button>
+            </form>
+        </div>
+    </header>
+
+    <div class="shopping-wrap">
+        <nav class="detail-breadcrumb" aria-label="Breadcrumb">
+            <a href="/dashboard">Your kitchen</a><span>/</span><span aria-current="page">Shopping list</span>
+        </nav>
+        <section class="shopping-heading">
+            <span class="create-eyebrow">YOUR KITCHEN</span>
+            <h1>Shopping list</h1>
+            <p>Everything you need for what's cooking next.</p>
+        </section>
+
+        @if (_isLoading)
+        {
+            <p role="status">Loading your shopping list...</p>
+        }
+        else if (!string.IsNullOrEmpty(_loadError))
+        {
+            <p role="alert" class="shopping-empty">@_loadError</p>
+        }
+        else if (_shoppingLists.Count == 0)
+        {
+            <section class="shopping-empty">
+                <h2>Your list is waiting to be filled.</h2>
+                <p>When you add ingredients to a shopping list, they’ll show up here.</p>
+                <a class="create-submit" href="/dashboard">Browse recipes <Icon Name="ArrowRight" Size="16" /></a>
+            </section>
+        }
+        else
+        {
+            <div class="shopping-lists">
+                @foreach (var list in _shoppingLists)
+                {
+                    <section class="shopping-list-card">
+                        <header>
+                            <h2>@list.Name</h2>
+                            <span>@list.Items.Count item@(list.Items.Count == 1 ? "" : "s")</span>
+                        </header>
+                        @if (list.Items.Count == 0)
+                        {
+                            <p class="shopping-list-empty">This list has no items yet.</p>
+                        }
+                        else
+                        {
+                            <ul class="shopping-list-items">
+                                @foreach (var item in list.Items)
+                                {
+                                    <li class="@(item.IsChecked ? "shopping-item-checked" : null)">
+                                        <input type="checkbox" checked="@item.IsChecked" disabled aria-label="@(item.IsChecked ? "Already purchased" : "Not purchased")" />
+                                        <span class="shopping-item-name">@item.Ingredient.Name</span>
+                                        @if (item.Quantity.HasValue || !string.IsNullOrWhiteSpace(item.Unit))
+                                        {
+                                            <span class="shopping-item-quantity">
+                                                @if (item.Quantity.HasValue)
+                                                {
+                                                    @item.Quantity.Value.ToString("0.##")
+                                                }
+                                                @item.Unit
+                                            </span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </section>
+                }
+            </div>
+        }
+    </div>
+</main>
+
+@code {
+    private List<Recipefy.Models.ShoppingList> _shoppingLists = [];
+    private bool _isLoading = true;
+    private string? _loadError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var authState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            var userId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+            if (string.IsNullOrEmpty(userId))
+            {
+                _loadError = "We couldn't identify your account. Please sign in again.";
+                return;
+            }
+
+            _shoppingLists = await DbContext.ShoppingLists
+                .AsNoTracking()
+                .Where(list => list.OwnerId == userId)
+                .Include(list => list.Items)
+                .ThenInclude(item => item.Ingredient)
+                .OrderBy(list => list.Name)
+                .ToListAsync();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}
