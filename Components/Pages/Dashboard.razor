@@ -1,7 +1,9 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Authorization
 @attribute [Authorize]
+@using System.Security.Claims
 @inject AuthenticationStateProvider AuthenticationStateProvider
+@inject RecipeService Recipes
 
 @page "/dashboard"
 
@@ -13,7 +15,8 @@
         <div class="side-label">YOUR KITCHEN</div>
         <nav class="side-nav" aria-label="Main navigation">
             <a class="nav-item active" href="/dashboard" aria-label="Overview"><Icon Name="LayoutDashboard" Size="18" StrokeWidth="1.8" /><span>Overview</span></a>
-            <a class="nav-item" href="/dashboard" aria-label="My recipes"><Icon Name="BookOpen" Size="18" StrokeWidth="1.8" /><span>My recipes</span><span class="nav-count">24</span></a>
+            <a class="nav-item" href="/dashboard" aria-label="My recipes"><Icon Name="BookOpen" Size="18" StrokeWidth="1.8" /><span>My recipes</span><span class="nav-count">@recipes.Count</span></a>
+            <a class="nav-item" href="/catalog" aria-label="Catalog"><Icon Name="Globe" Size="18" StrokeWidth="1.8" /><span>Catalog</span></a>
             <a class="nav-item" href="/shopping-list" aria-label="Shopping list"><Icon Name="ListFilter" Size="18" StrokeWidth="1.8" /><span>Shopping list</span></a>
             <a class="nav-item" href="/dashboard" aria-label="Meal planner"><Icon Name="CalendarDays" Size="18" StrokeWidth="1.8" /><span>Meal planner</span></a>
             <a class="nav-item" href="/dashboard" aria-label="Collections"><Icon Name="Bookmark" Size="18" StrokeWidth="1.8" /><span>Collections</span></a>
@@ -27,7 +30,7 @@
             <div class="weekly-icon"><Icon Name="Sparkles" Size="16" /></div>
             <p class="weekly-title">A little inspiration?</p>
             <p class="weekly-copy">Get a fresh meal idea every week.</p>
-            <a href="/dashboard">Explore ideas <span>↗</span></a>
+            <a href="/catalog">Explore ideas <span>↗</span></a>
         </div>
         @if (!string.IsNullOrEmpty(userName))
         {
@@ -91,7 +94,7 @@
             </section>
 
             <section class="stats-row" aria-label="Your kitchen at a glance">
-                <div class="stat-block"><span class="stat-icon green-bg"><Icon Name="BookOpen" Size="17" /></span><span><strong>24</strong><small>saved recipes</small></span></div>
+                <div class="stat-block"><span class="stat-icon green-bg"><Icon Name="BookOpen" Size="17" /></span><span><strong>@recipes.Count</strong><small>saved recipes</small></span></div>
                 <span class="stat-divider"></span>
                 <div class="stat-block"><span class="stat-icon orange-bg"><Icon Name="CookingPot" Size="17" /></span><span><strong>8</strong><small>cooked this month</small></span></div>
                 <span class="stat-divider"></span>
@@ -101,28 +104,64 @@
 
             <section class="recipes-section">
                 <div class="section-heading">
-                    <div><div class="eyebrow section-eyebrow">A FEW GOOD THINGS</div><h2>Recipes to make on repeat</h2></div>
+                    <div><div class="eyebrow section-eyebrow">A FEW GOOD THINGS</div><h2>@(showFavorites ? "Your favorites" : "Recipes to make on repeat")</h2></div>
                     <a class="text-link" href="/dashboard">See all recipes <span>→</span></a>
                 </div>
                 <div class="toolbar">
                     <div class="category-tabs" role="tablist" aria-label="Filter by category">
                         @foreach (var category in Categories)
                         {
-                            <button type="button" role="tab" aria-selected="@(category == Categories[0])" class="@(category == Categories[0] ? "selected" : null)">@category</button>
+                            <button type="button" role="tab" aria-selected="@(category == selectedCategory)" class="@(category == selectedCategory ? "selected" : null)" @onclick="() => selectedCategory = category">@category</button>
                         }
                     </div>
                     <div class="tool-actions">
-                        <label class="search-box"><Icon Name="Search" Size="16" /><input aria-label="Search recipes" placeholder="Find a recipe..." /></label>
-                        <button type="button" class="filter-button"><Icon Name="SlidersHorizontal" Size="15" /><span>Favorites</span></button>
+                        <label class="search-box"><Icon Name="Search" Size="16" /><input aria-label="Search recipes" placeholder="Find a recipe..." @bind="searchText" @bind:event="oninput" /></label>
+                        <button type="button" class="filter-button" aria-pressed="@(showFavorites ? "true" : "false")" @onclick="() => showFavorites = !showFavorites"><Icon Name="SlidersHorizontal" Size="15" /><span>Favorites</span></button>
                         <button type="button" class="sort-button" aria-label="Sort recipes"><Icon Name="ArrowDownUp" Size="16" /></button>
                     </div>
                 </div>
-                <div class="recipe-grid">
-                    @foreach (var recipe in MockRecipes.All)
+                @if (Source.Count == 0)
+                {
+                    @if (showFavorites)
                     {
-                        <RecipeCard Recipe="recipe" />
+                        <div class="empty-state">
+                            <div class="empty-icon"><Icon Name="Heart" Size="22" /></div>
+                            <h3>No favorites yet</h3>
+                            <p>Tap the heart on a recipe to keep it here.</p>
+                            <a href="/catalog">Browse the catalog →</a>
+                        </div>
                     }
-                </div>
+                    else
+                    {
+                        <div class="empty-state">
+                            <div class="empty-icon"><Icon Name="BookOpen" Size="22" /></div>
+                            <h3>No recipes yet</h3>
+                            <p>Add your first recipe and it will show up here.</p>
+                            <a href="/recipes/new">Add your first recipe →</a>
+                        </div>
+                    }
+                }
+                else if (!VisibleRecipes.Any())
+                {
+                    <div class="empty-state">
+                        <div class="empty-icon"><Icon Name="ListFilter" Size="22" /></div>
+                        <h3>No recipes found just yet</h3>
+                        <p>Try another category or search for something different.</p>
+                        <button type="button" @onclick="ShowAll">Show all recipes</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="recipe-grid">
+                        @foreach (var recipe in VisibleRecipes)
+                        {
+                            <RecipeCard Recipe="recipe"
+                                        OnToggleFavorite="ToggleFavorite"
+                                        ShowAuthor="@(recipe.OwnerId != userId)"
+                                        ShowVisibility="@(recipe.OwnerId == userId)" />
+                        }
+                    </div>
+                }
             </section>
 
             <footer class="page-footer"><span>Made with care, and a little extra olive oil.</span><span>RECIPEFY <span class="brand-period">.</span> YOUR KITCHEN, YOUR WAY</span></footer>
@@ -131,8 +170,23 @@
 </main>
 
 @code {
-    private static readonly string[] Categories = ["All recipes", "Breakfast", "Lunch", "Dinner", "Dessert"];
+    private const string AllCategories = "All recipes";
+    private static readonly string[] Categories = [AllCategories, .. RecipeCategories.All];
+
     private string userName = string.Empty; // starts as empty string
+    private string? userId;
+    private string selectedCategory = AllCategories;
+    private string searchText = string.Empty;
+    private bool showFavorites;
+    private List<RecipeView> recipes = [];
+    private List<RecipeView> favorites = [];
+
+    /// <summary>The user's own recipes, or (with the Favorites filter on) everything they have hearted.</summary>
+    private List<RecipeView> Source => showFavorites ? favorites : recipes;
+
+    private IEnumerable<RecipeView> VisibleRecipes => Source.Where(recipe =>
+        (selectedCategory == AllCategories || recipe.Category == selectedCategory)
+        && recipe.Title.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnInitializedAsync()
     {
@@ -142,7 +196,30 @@
         if (user.Identity is not null && user.Identity.IsAuthenticated)
         {
             userName = user.Identity.Name ?? string.Empty;
+            userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            await LoadAsync();
         }
     }
 
+    private async Task LoadAsync()
+    {
+        if (userId is null) return;
+
+        recipes = await Recipes.GetOwnedAsync(userId);
+        favorites = await Recipes.GetFavoritesAsync(userId);
+    }
+
+    private async Task ToggleFavorite(RecipeView recipe)
+    {
+        if (userId is null) return;
+
+        await Recipes.SetFavoriteAsync(userId, recipe.Slug, !recipe.IsFavorite);
+        await LoadAsync();
+    }
+
+    private void ShowAll()
+    {
+        selectedCategory = AllCategories;
+        searchText = string.Empty;
+    }
 }

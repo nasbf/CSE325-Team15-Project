@@ -13,10 +13,11 @@ namespace Recipefy.Data
         }
 
         public DbSet<Ingredient> Ingredients => Set<Ingredient>();
-        public DbSet<RecipeEntity> Recipes => Set<RecipeEntity>();
+        public DbSet<Recipe> Recipes => Set<Recipe>();
         public DbSet<RecipeIngredient> RecipeIngredients => Set<RecipeIngredient>();
         public DbSet<ShoppingList> ShoppingLists => Set<ShoppingList>();
         public DbSet<ShoppingListItem> ShoppingListItems => Set<ShoppingListItem>();
+        public DbSet<Favorite> Favorites => Set<Favorite>();
 
         protected override void OnModelCreating(ModelBuilder builder)
         {
@@ -26,9 +27,24 @@ namespace Recipefy.Data
                 .HasIndex(ingredient => ingredient.Name)
                 .IsUnique();
 
-            builder.Entity<RecipeEntity>()
-                .ToTable("Recipes")
-                .HasMany(recipe => recipe.Ingredients)
+            builder.Entity<Recipe>(recipe =>
+            {
+                recipe.Property(r => r.Slug).HasMaxLength(120);
+                recipe.Property(r => r.Title).HasMaxLength(100);
+                recipe.Property(r => r.Description).HasMaxLength(500);
+                recipe.Property(r => r.Category).HasMaxLength(30);
+                recipe.Property(r => r.ImageUrl).HasMaxLength(2000);
+
+                recipe.HasIndex(r => r.Slug).IsUnique();
+                recipe.HasIndex(r => r.OwnerId);
+                recipe.HasOne<IdentityUser>()
+                    .WithMany()
+                    .HasForeignKey(r => r.OwnerId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<Recipe>()
+                .HasMany(recipe => recipe.RecipeIngredients)
                 .WithOne(recipeIngredient => recipeIngredient.Recipe)
                 .HasForeignKey(recipeIngredient => recipeIngredient.RecipeId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -59,6 +75,20 @@ namespace Recipefy.Data
 
             builder.Entity<ShoppingList>()
                 .HasIndex(shoppingList => shoppingList.OwnerId);
+
+            builder.Entity<Favorite>(favorite =>
+            {
+                favorite.HasKey(f => new { f.UserId, f.RecipeId });
+                favorite.HasIndex(f => f.RecipeId);
+                favorite.HasOne<IdentityUser>()
+                    .WithMany()
+                    .HasForeignKey(f => f.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                favorite.HasOne<Recipe>()
+                    .WithMany()
+                    .HasForeignKey(f => f.RecipeId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
         }
     }
 }

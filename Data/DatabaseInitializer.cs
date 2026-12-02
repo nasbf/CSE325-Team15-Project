@@ -16,15 +16,35 @@ public static class DatabaseInitializer
             return;
         }
 
+        var ownerId = await dbContext.Users
+            .OrderBy(user => user.Id)
+            .Select(user => user.Id)
+            .FirstOrDefaultAsync();
+        if (ownerId is null)
+        {
+            return;
+        }
+
         var flour = new Ingredient { Name = "All-purpose flour" };
         var milk = new Ingredient { Name = "Milk" };
         var egg = new Ingredient { Name = "Egg" };
         var bakingPowder = new Ingredient { Name = "Baking powder" };
 
-        dbContext.Recipes.Add(new RecipeEntity
+        dbContext.Recipes.Add(new Recipe
         {
-            Name = "Pancakes",
+            Slug = "pancakes",
+            OwnerId = ownerId,
+            Title = "Pancakes",
+            Category = "Breakfast",
             Ingredients =
+            [
+                "1 cup all-purpose flour, sifted",
+                "1 cup milk",
+                "1 large egg, lightly beaten",
+                "2 teaspoons baking powder"
+            ],
+            Instructions = ["Mix the ingredients and cook on a hot griddle until golden."],
+            RecipeIngredients =
             [
                 new RecipeIngredient
                 {
