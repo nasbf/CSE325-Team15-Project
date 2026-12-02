@@ -1,0 +1,100 @@
+<main class="create-page">
+    <header class="create-header">
+        <Brand Class="auth-brand" IconName="ChefHat" />
+        <a class="auth-back" href="@CancelHref"><Icon Name="ArrowLeft" Size="15" /> Back</a>
+    </header>
+    <div class="create-wrap">
+        <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="/dashboard">Your kitchen</a><span>/</span><span aria-current="page">@BreadcrumbLabel</span></nav>
+        <section class="create-heading">
+            <div><span class="create-eyebrow">@Eyebrow</span><h1>@Heading</h1><p>@Intro</p></div>
+            <span class="create-heading-mark"><Icon Name="ChefHat" Size="24" /></span>
+        </section>
+        <EditForm Model="Model" OnValidSubmit="OnSave" FormName="RecipeForm" class="create-form">
+            <DataAnnotationsValidator />
+            <section class="create-section">
+                <div class="create-section-title"><span>01</span><div><h2>The basics</h2><p>Give your recipe a name and a little story.</p></div></div>
+                <div class="create-fields">
+                    <label class="create-field create-field-wide"><span>Recipe name <b>*</b></span><InputText id="recipe-title" @bind-Value="Model.Title" placeholder="e.g. Sunday tomato pasta" maxlength="100" /><ValidationMessage For="() => Model.Title" /></label>
+                    <label class="create-field create-field-wide"><span>A little about it</span><InputTextArea id="recipe-description" @bind-Value="Model.Description" placeholder="What makes this one special? Share a note, a memory, or a tip…" rows="3" maxlength="500" /><small>Keep it simple and from the heart.</small><ValidationMessage For="() => Model.Description" /></label>
+                    <div class="create-field-row">
+                        <label class="create-field"><span>Category <b>*</b></span>
+                            <InputSelect id="recipe-category" @bind-Value="Model.Category">
+                                <option value="" disabled>Choose a category</option>
+                                @foreach (var category in RecipeCategories.All)
+                                {
+                                    <option value="@category">@category</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => Model.Category" />
+                        </label>
+                        <label class="create-field"><span><Icon Name="Clock3" Size="14" /> Prep &amp; cook time</span><span class="create-inline-input"><InputNumber id="recipe-minutes" @bind-Value="Model.Minutes" min="1" max="1440" placeholder="30" /><span>minutes</span></span><ValidationMessage For="() => Model.Minutes" /></label>
+                        <label class="create-field"><span><Icon Name="Users" Size="14" /> Servings</span><span class="create-inline-input"><InputNumber id="recipe-servings" @bind-Value="Model.Servings" min="1" max="100" placeholder="4" /><span>people</span></span><ValidationMessage For="() => Model.Servings" /></label>
+                    </div>
+                    <label class="create-field create-field-wide create-share">
+                        <InputCheckbox id="recipe-public" @bind-Value="Model.IsPublic" />
+                        <span><strong>Share to the global catalog</strong><small>Anyone can find, view and favorite this recipe. Leave it off to keep the recipe private.</small></span>
+                    </label>
+                </div>
+            </section>
+            <section class="create-section">
+                <div class="create-section-title"><span>02</span><div><h2>Ingredients</h2><p>List what you need, one item at a time.</p></div></div>
+                <div class="create-list">
+                    @for (var index = 0; index < Model.Ingredients.Count; index++)
+                    {
+                        var row = index;
+                        <div class="create-list-row">
+                            <span class="create-list-number">@((row + 1).ToString("00"))</span>
+                            <input aria-label="Ingredient @(row + 1)" placeholder="@(row == 0 ? "e.g. 2 cups cherry tomatoes" : "Add an ingredient")" @bind="Model.Ingredients[row]" @bind:event="oninput" />
+                            <button type="button" aria-label="Remove ingredient @(row + 1)" class="create-remove" disabled="@(Model.Ingredients.Count == 1)" @onclick="() => Model.Ingredients.RemoveAt(row)"><Icon Name="Trash2" Size="15" /></button>
+                        </div>
+                    }
+                </div>
+                <button type="button" class="create-add-row" @onclick="() => Model.Ingredients.Add(string.Empty)"><Icon Name="Plus" Size="15" /> Add an ingredient</button>
+            </section>
+            <section class="create-section">
+                <div class="create-section-title"><span>03</span><div><h2>Method</h2><p>Write it down in a way that feels easy to follow.</p></div></div>
+                <div class="create-list create-step-list">
+                    @for (var index = 0; index < Model.Instructions.Count; index++)
+                    {
+                        var row = index;
+                        <div class="create-list-row create-step-row">
+                            <span class="create-list-number">@((row + 1).ToString("00"))</span>
+                            <textarea aria-label="Step @(row + 1)" placeholder="@(row == 0 ? "What do we do first?" : "Add the next step")" rows="2" @bind="Model.Instructions[row]" @bind:event="oninput"></textarea>
+                            <button type="button" aria-label="Remove step @(row + 1)" class="create-remove" disabled="@(Model.Instructions.Count == 1)" @onclick="() => Model.Instructions.RemoveAt(row)"><Icon Name="Trash2" Size="15" /></button>
+                        </div>
+                    }
+                </div>
+                <button type="button" class="create-add-row" @onclick="() => Model.Instructions.Add(string.Empty)"><Icon Name="Plus" Size="15" /> Add a step</button>
+            </section>
+            <section class="create-section create-photo-section">
+                <div class="create-section-title"><span>04</span><div><h2>A little eye candy</h2><p>A photo makes your recipe feel like yours.</p></div></div>
+                <label class="create-photo-picker"><span class="create-camera"><Icon Name="Camera" Size="19" /></span><span><strong>Add a cover photo</strong><small>Paste a photo URL for now. Image uploads can be connected later.</small></span><InputText id="recipe-image" @bind-Value="Model.ImageUrl" inputmode="url" placeholder="https://example.com/your-recipe.jpg" /></label>
+                <div class="create-photo-error"><ValidationMessage For="() => Model.ImageUrl" /></div>
+            </section>
+            <div class="create-submit-area">
+                @if (!string.IsNullOrEmpty(SaveError))
+                {
+                    <p class="create-notice" role="alert">@SaveError</p>
+                }
+                <div class="create-submit-row">
+                    <a href="@CancelHref" class="create-cancel">Cancel</a>
+                    <button class="create-submit" type="submit" disabled="@Saving">@SubmitLabel <Icon Name="ArrowRight" Size="16" /></button>
+                </div>
+                <p class="create-save-note">Your recipe is yours. You can edit it any time.</p>
+            </div>
+        </EditForm>
+    </div>
+</main>
+
+@code {
+    [Parameter, EditorRequired] public RecipeInput Model { get; set; } = default!;
+    [Parameter, EditorRequired] public EventCallback OnSave { get; set; }
+    [Parameter] public string Eyebrow { get; set; } = "";
+    [Parameter] public string Heading { get; set; } = "";
+    [Parameter] public string Intro { get; set; } = "";
+    [Parameter] public string BreadcrumbLabel { get; set; } = "";
+    [Parameter] public string SubmitLabel { get; set; } = "Save recipe";
+    [Parameter] public string CancelHref { get; set; } = "/dashboard";
+    [Parameter] public string? SaveError { get; set; }
+    [Parameter] public bool Saving { get; set; }
+}
