@@ -1,5 +1,10 @@
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.EntityFrameworkCore
-@inject ApplicationDbContext DbContext
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+@inject ILogger<IngredientList> Logger
+@inject ShoppingListService ShoppingLists
 
 @if (_isLoading)
 {
@@ -44,7 +49,7 @@ else
     {
         <section class="unchecked-ingredient-preview" aria-live="polite">
             <h3>Ingredients to shop for</h3>
-            <p>This is a preview; it isn't saved to a shopping list yet.</p>
+            <p>Matching ingredients with the same unit are combined. Different units stay separate.</p>
             @if (_uncheckedPreview.Count == 0)
             {
                 <p>Everything is marked as already on hand.</p>
@@ -63,6 +68,29 @@ else
                         </li>
                     }
                 </ul>
+
+                @if (_userId is null)
+                {
+                    <a class="ingredient-list-action" href="@SignInUrl">Sign in to save ingredients</a>
+                }
+                else if (_saveMessage is null)
+                {
+                    <button type="button"
+                            class="ingredient-list-action"
+                            disabled="@_isSaving"
+                            @onclick="SaveToShoppingListAsync">
+                        @(_isSaving ? "Adding ingredients..." : "Add unchecked ingredients to shopping list")
+                    </button>
+                }
+
+                @if (_saveMessage is not null)
+                {
+                    <p role="status">@_saveMessage <a href="/shopping-list">View shopping list</a></p>
+                }
+                @if (_saveError is not null)
+                {
+                    <p role="alert">@_saveError</p>
+                }
             }
             <button type="button" class="ingredient-list-cancel" @onclick="EditSelection">
                 Edit selection
@@ -95,24 +123,39 @@ else
     private List<RecipeIngredient> _ingredients = [];
     private List<RecipeIngredient>? _uncheckedPreview;
     private readonly Dictionary<int, bool> _alreadyHave = [];
+    private string? _userId;
+    private string? _saveMessage;
+    private string? _saveError;
     private bool _isSelecting;
     private bool _isLoading;
+    private bool _isSaving;
 
     private int UncheckedCount => _ingredients.Count(item => !_alreadyHave.GetValueOrDefault(item.Id));
+
+    private string SignInUrl
+    {
+        get
+        {
+            var returnUrl = Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery;
+            return $"/sign-in?ReturnUrl={Uri.EscapeDataString(returnUrl)}";
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         _isLoading = true;
 
-        _ingredients = await DbContext.RecipeIngredients
-            .AsNoTracking()
-            .Where(item => item.RecipeId == RecipeId)
-            .Include(item => item.Ingredient)
-            .OrderBy(item => item.Id)
-            .ToListAsync();
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        _userId = user.Identity?.IsAuthenticated == true
+            ? user.FindFirstValue(ClaimTypes.NameIdentifier)
+            : null;
+
+        _ingredients = await ShoppingLists.GetRecipeIngredientsAsync(RecipeId);
 
         _alreadyHave.Clear();
         _uncheckedPreview = null;
+        _saveMessage = null;
+        _saveError = null;
         _isSelecting = false;
         _isLoading = false;
     }
@@ -120,6 +163,8 @@ else
     private void StartSelecting()
     {
         _alreadyHave.Clear();
+        _saveMessage = null;
+        _saveError = null;
         _isSelecting = true;
     }
 
@@ -133,12 +178,16 @@ else
         _uncheckedPreview = _ingredients
             .Where(item => !_alreadyHave.GetValueOrDefault(item.Id))
             .ToList();
+        _saveMessage = null;
+        _saveError = null;
         _isSelecting = false;
     }
 
     private void EditSelection()
     {
         _uncheckedPreview = null;
+        _saveMessage = null;
+        _saveError = null;
         _isSelecting = true;
     }
 
@@ -146,6 +195,42 @@ else
     {
         _alreadyHave.Clear();
         _uncheckedPreview = null;
+        _saveMessage = null;
+        _saveError = null;
         _isSelecting = false;
+    }
+
+    private async Task SaveToShoppingListAsync()
+    {
+        if (_userId is null || _uncheckedPreview is null || _uncheckedPreview.Count == 0 || _isSaving)
+        {
+            return;
+        }
+
+        _isSaving = true;
+        _saveError = null;
+
+        try
+        {
+            var addedCount = await ShoppingLists.AddRecipeIngredientsAsync(
+                _userId,
+                RecipeId,
+                _uncheckedPreview.Select(item => item.Id).ToArray());
+            _saveMessage = $"{addedCount} ingredient{(addedCount == 1 ? "" : "s")} added to your shopping list.";
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            Logger.LogWarning(exception, "User {UserId} tried to add ingredients from inaccessible recipe {RecipeId}.", _userId, RecipeId);
+            _saveError = "You no longer have access to this recipe. Refresh the page and try again.";
+        }
+        catch (DbUpdateException exception)
+        {
+            Logger.LogError(exception, "Could not save ingredients from recipe {RecipeId} for user {UserId}.", RecipeId, _userId);
+            _saveError = "We couldn't save those ingredients. Please try again.";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
     }
 }
