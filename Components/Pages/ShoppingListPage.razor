@@ -2,10 +2,9 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
-@using Microsoft.EntityFrameworkCore
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
-@inject ApplicationDbContext DbContext
+@inject ShoppingListService ShoppingLists
 
 <PageTitle>Shopping list — Recipefy</PageTitle>
 
@@ -108,13 +107,7 @@
                 return;
             }
 
-            _shoppingLists = await DbContext.ShoppingLists
-                .AsNoTracking()
-                .Where(list => list.OwnerId == userId)
-                .Include(list => list.Items)
-                .ThenInclude(item => item.Ingredient)
-                .OrderBy(list => list.Name)
-                .ToListAsync();
+            _shoppingLists = await ShoppingLists.GetForUserAsync(userId);
         }
         finally
         {

@@ -17,6 +17,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(
     options => options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")),
     ServiceLifetime.Scoped);
 builder.Services.AddScoped<RecipeService>();
+builder.Services.AddScoped<ShoppingListService>();
 
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
