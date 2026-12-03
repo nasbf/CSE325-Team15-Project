@@ -91,4 +91,46 @@ public class SeedDataTests : RecipeTestBase
         await Heart("Chocolate chip cookies").ClickAsync();
         await Expect(Heart("Chocolate chip cookies")).ToHaveAttributeAsync("aria-pressed", "true");
     }
+
+    [Test]
+    public async Task A_guest_must_sign_in_to_save_unchecked_ingredients()
+    {
+        await GotoAsync("/");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Mark ingredients you already have" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Show unchecked ingredients (6)" }).ClickAsync();
+
+        await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "Sign in to save ingredients" })).ToBeVisibleAsync();
+        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Add unchecked ingredients to shopping list" })).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task A_cook_can_save_unchecked_ingredients_and_combine_matching_units()
+    {
+        await SignInAsync(Nasbf);
+        await GotoAsync("/");
+
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Mark ingredients you already have" }).ClickAsync();
+        await Page.Locator(".ingredient-selection input").Nth(1).CheckAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Show unchecked ingredients (5)" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Add unchecked ingredients to shopping list" }).ClickAsync();
+        await Expect(Page.GetByRole(AriaRole.Status)).ToContainTextAsync("5 ingredients added");
+
+        await GotoAsync("/shopping-list");
+        await Expect(Page.Locator(".shopping-list-items li")).ToHaveCountAsync(5);
+        await Expect(Page.Locator(".shopping-item-name").Filter(new() { HasText = "Egg" })).ToHaveCountAsync(0);
+
+        await GotoAsync("/");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Mark ingredients you already have" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Show unchecked ingredients (6)" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Add unchecked ingredients to shopping list" }).ClickAsync();
+        await Expect(Page.GetByRole(AriaRole.Status)).ToContainTextAsync("6 ingredients added");
+
+        await GotoAsync("/shopping-list");
+        await Expect(Page.Locator(".shopping-list-items li")).ToHaveCountAsync(6);
+        var tortillas = Page.Locator(".shopping-list-items li")
+            .Filter(new() { HasText = "Corn tortillas" })
+            .Locator(".shopping-item-quantity");
+        await Expect(tortillas).ToContainTextAsync("8");
+        await Expect(tortillas).ToContainTextAsync("pieces");
+    }
 }

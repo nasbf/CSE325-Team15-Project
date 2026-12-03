@@ -28,6 +28,8 @@ public class Recipe
 
     public List<string> Ingredients { get; set; } = [];
 
+    public List<RecipeIngredient> RecipeIngredients { get; set; } = [];
+
     public List<string> Instructions { get; set; } = [];
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
