@@ -72,6 +72,48 @@ public static class SeedData
             }));
             await db.SaveChangesAsync();
         }
+
+        await SeedIngredientListAsync(db);
+    }
+
+    private static async Task SeedIngredientListAsync(ApplicationDbContext db)
+    {
+        var recipe = await db.Recipes.SingleOrDefaultAsync(recipe => recipe.Slug == "huevos-rancheros");
+        if (recipe is null || await db.RecipeIngredients.AnyAsync(item => item.RecipeId == recipe.Id))
+        {
+            return;
+        }
+
+        var ingredients = new (string Name, string DisplayText, decimal Quantity, string Unit)[]
+        {
+            ("Corn tortillas", "4 corn tortillas", 4, "pieces"),
+            ("Egg", "4 eggs", 4, "pieces"),
+            ("Crushed tomatoes", "1 can (400 g) crushed tomatoes", 400, "g"),
+            ("Chipotle in adobo", "1 chipotle in adobo", 1, "piece"),
+            ("Onion", "1/2 onion, diced", 0.5m, "piece"),
+            ("Garlic", "2 cloves garlic", 2, "cloves")
+        };
+
+        foreach (var seed in ingredients)
+        {
+            var ingredient = await db.Ingredients.SingleOrDefaultAsync(item => item.Name == seed.Name);
+            if (ingredient is null)
+            {
+                ingredient = new Ingredient { Name = seed.Name };
+                db.Ingredients.Add(ingredient);
+            }
+
+            db.RecipeIngredients.Add(new RecipeIngredient
+            {
+                Recipe = recipe,
+                Ingredient = ingredient,
+                DisplayText = seed.DisplayText,
+                Quantity = seed.Quantity,
+                Unit = seed.Unit
+            });
+        }
+
+        await db.SaveChangesAsync();
     }
 
     private static readonly Cook[] Cooks =

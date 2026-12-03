@@ -17,6 +17,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(
     options => options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")),
     ServiceLifetime.Scoped);
 builder.Services.AddScoped<RecipeService>();
+builder.Services.AddScoped<ShoppingListService>();
 builder.Services.AddScoped<MealPlanService>();
 
 
@@ -47,7 +48,8 @@ var app = builder.Build();
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+    await DatabaseInitializer.InitializeAsync(
+        scope.ServiceProvider.GetRequiredService<ApplicationDbContext>());
 }
 
 // Opt-in (on in Development): fill an empty database with demo cooks and recipes.
