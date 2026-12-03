@@ -19,6 +19,8 @@ namespace Recipefy.Data
         public DbSet<ShoppingListItem> ShoppingListItems => Set<ShoppingListItem>();
         public DbSet<Favorite> Favorites => Set<Favorite>();
 
+        public DbSet<MealPlanEntry> MealPlan => Set<MealPlanEntry>();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -87,6 +89,24 @@ namespace Recipefy.Data
                 favorite.HasOne<Recipe>()
                     .WithMany()
                     .HasForeignKey(f => f.RecipeId)
+                    .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<MealPlanEntry>(entry =>
+            {
+                // One recipe per user, day and meal.
+                entry.HasKey(e => new { e.UserId, e.Date, e.Slot });
+                entry.Property(e => e.Slot).HasConversion<string>().HasMaxLength(20);
+                entry.HasIndex(e => e.RecipeId);
+
+                // Deleting a user or a recipe removes the plan entries that point at it.
+                entry.HasOne<IdentityUser>()
+                    .WithMany()
+                    .HasForeignKey(e => e.UserId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entry.HasOne<Recipe>()
+                    .WithMany()
+                    .HasForeignKey(e => e.RecipeId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
         }

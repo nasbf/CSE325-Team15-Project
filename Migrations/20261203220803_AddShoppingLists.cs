@@ -5,7 +5,7 @@
 namespace Recipefy.Migrations
 {
     /// <inheritdoc />
-    public partial class AddRecipeAndShoppingListModels : Migration
+    public partial class AddShoppingLists : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -29,11 +29,18 @@ namespace Recipefy.Migrations
                 {
                     Id = table.Column<int>(type: "INTEGER", nullable: false)
                         .Annotation("Sqlite:Autoincrement", true),
-                    Name = table.Column<string>(type: "TEXT", maxLength: 150, nullable: false)
+                    Name = table.Column<string>(type: "TEXT", maxLength: 150, nullable: false),
+                    OwnerId = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_ShoppingLists", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_ShoppingLists_AspNetUsers_OwnerId",
+                        column: x => x.OwnerId,
+                        principalTable: "AspNetUsers",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -44,6 +51,7 @@ namespace Recipefy.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     RecipeId = table.Column<int>(type: "INTEGER", nullable: false),
                     IngredientId = table.Column<int>(type: "INTEGER", nullable: false),
+                    DisplayText = table.Column<string>(type: "TEXT", maxLength: 300, nullable: false),
                     Quantity = table.Column<decimal>(type: "TEXT", nullable: true),
                     Unit = table.Column<string>(type: "TEXT", maxLength: 30, nullable: true),
                     Notes = table.Column<string>(type: "TEXT", maxLength: 200, nullable: true)
@@ -119,6 +127,11 @@ namespace Recipefy.Migrations
                 name: "IX_ShoppingListItems_ShoppingListId",
                 table: "ShoppingListItems",
                 column: "ShoppingListId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ShoppingLists_OwnerId",
+                table: "ShoppingLists",
+                column: "OwnerId");
         }
 
         /// <inheritdoc />

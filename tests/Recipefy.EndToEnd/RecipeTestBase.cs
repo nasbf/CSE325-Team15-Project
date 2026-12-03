@@ -64,6 +64,17 @@ public abstract class RecipeTestBase : E2ETest
         return new Uri(page.Url).AbsolutePath.Split('/').Last();
     }
 
+    /// <summary>Opens the owner's edit page, switches sharing on or off, and saves.</summary>
+    protected async Task SetSharingAsync(string slug, bool share)
+    {
+        await GotoAsync($"/recipes/{slug}/edit");
+        if (share) await Page.Locator("#recipe-public").CheckAsync();
+        else await Page.Locator("#recipe-public").UncheckAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Save changes" }).ClickAsync();
+        await Expect(Page).ToHaveURLAsync(UrlEndingWith($"/recipes/{slug}"));
+        await Expect(Page.Locator(".visibility-pill")).ToHaveTextAsync(share ? "Public" : "Private");
+    }
+
     protected async Task ExpectNotFoundAsync(IPage page) =>
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "We couldn't find that page." })).ToBeVisibleAsync();
 }

@@ -269,17 +269,6 @@ public class CatalogTests : RecipeTestBase
 
     // ---------- helpers ----------
 
-    /// <summary>Opens the owner's edit page, switches sharing on or off, and saves.</summary>
-    private async Task SetSharingAsync(string slug, bool share)
-    {
-        await GotoAsync($"/recipes/{slug}/edit");
-        if (share) await Page.Locator("#recipe-public").CheckAsync();
-        else await Page.Locator("#recipe-public").UncheckAsync();
-        await Page.GetByRole(AriaRole.Button, new() { Name = "Save changes" }).ClickAsync();
-        await Expect(Page).ToHaveURLAsync(UrlEndingWith($"/recipes/{slug}"));
-        await Expect(Page.Locator(".visibility-pill")).ToHaveTextAsync(share ? "Public" : "Private");
-    }
-
     /// <summary>Checks whether a recipe is listed under the user's dashboard Favorites.</summary>
     private async Task ExpectFavoriteCountAsync(IPage page, string title, int count)
     {
