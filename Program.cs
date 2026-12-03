@@ -18,6 +18,7 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(
     ServiceLifetime.Scoped);
 builder.Services.AddScoped<RecipeService>();
 builder.Services.AddScoped<ShoppingListService>();
+builder.Services.AddScoped<MealPlanService>();
 
 
 builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>

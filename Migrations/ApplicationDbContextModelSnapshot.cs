@@ -246,6 +246,28 @@ namespace Recipefy.Migrations
                     b.ToTable("Ingredients");
                 });
 
+            modelBuilder.Entity("Recipefy.Models.MealPlanEntry", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Slot")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "Date", "Slot");
+
+                    b.HasIndex("RecipeId");
+
+                    b.ToTable("MealPlan");
+                });
+
             modelBuilder.Entity("Recipefy.Models.Recipe", b =>
                 {
                     b.Property<int>("Id")
@@ -450,6 +472,21 @@ namespace Recipefy.Migrations
                 });
 
             modelBuilder.Entity("Recipefy.Models.Favorite", b =>
+                {
+                    b.HasOne("Recipefy.Models.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Recipefy.Models.MealPlanEntry", b =>
                 {
                     b.HasOne("Recipefy.Models.Recipe", null)
                         .WithMany()
