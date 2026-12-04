@@ -81,3 +81,35 @@ Run the tests:
 dotnet test tests/Recipefy.EndToEnd
 ```
 
+## User Guide
+
+This is a web application to save, organize, and share your favorite recipes. Follow these simple steps to start using the app:
+
+### 1. Create an Account and Sign In
+1. Go to the home page and click **Sign up** (or **Create an account**).
+2. Enter your **name** (at least 3 characters), **email**, and **password** (at least 6 characters).
+3. Click **Create your account**. You will go to the **Sign in** page.
+4. Enter your email and password to open your personal kitchen (**Dashboard**).
+5. To exit your account at any time, click **Sign out** in the top right corner.
+
+### 2. Explore the Global Catalog
+1. Click **Catalog** in the left menu to see public recipes shared by other users.
+2. Click on any recipe card to open its details, ingredients, and instructions.
+3. If you are signed in, click **Add to favorites** to save recipes you like.
+
+### 3. Create and Manage Your Recipes
+1. In your **Dashboard** or left menu, click **Add a recipe** (or **New recipe**).
+2. Fill in the recipe title, category, cooking time, ingredients, and steps.
+3. Choose if you want your recipe to be **Private** (only you can see it) or **Public** (shared in the global catalog).
+4. Click **Save** to add it to your collection.
+5. Open any of your own recipes to **Edit** the details or **Delete** it if you no longer need it.
+
+### 4. Plan Your Weekly Meals
+1. Click **Meal planner** in the left menu.
+2. Select a day of the week and assign one of your saved or favorite recipes to that day.
+3. View or update your weekly menu anytime to stay organized.
+
+### 5. Use the Shopping List
+1. Click **Shopping list** in the left menu (or generate items from your planned meals/recipes).
+2. Review the combined list of ingredients you need to buy.
+3. Check off items as you shop or remove ingredients you already have at home.
