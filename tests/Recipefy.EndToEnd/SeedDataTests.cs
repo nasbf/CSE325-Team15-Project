@@ -118,6 +118,14 @@ public class SeedDataTests : RecipeTestBase
         await GotoAsync("/shopping-list");
         await Expect(Page.Locator(".shopping-list-items li")).ToHaveCountAsync(5);
         await Expect(Page.Locator(".shopping-item-name").Filter(new() { HasText = "Egg" })).ToHaveCountAsync(0);
+        await Expect(Page.Locator(".shopping-list-card > header h2")).ToHaveTextAsync("My shopping list");
+
+        await Page.Locator(".shopping-list-name-edit").ClickAsync();
+        await Page.GetByLabel("Shopping list name").FillAsync("Weekly groceries");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Expect(Page.Locator(".shopping-list-card > header h2")).ToHaveTextAsync("Weekly groceries");
+        await Page.ReloadAsync();
+        await Expect(Page.Locator(".shopping-list-card > header h2")).ToHaveTextAsync("Weekly groceries");
 
         await GotoAsync("/");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Mark ingredients you already have" }).ClickAsync();
@@ -127,6 +135,7 @@ public class SeedDataTests : RecipeTestBase
 
         await GotoAsync("/shopping-list");
         await Expect(Page.Locator(".shopping-list-items li")).ToHaveCountAsync(6);
+        await Expect(Page.Locator(".shopping-list-card > header h2")).ToHaveTextAsync("Weekly groceries");
         var tortillas = Page.Locator(".shopping-list-items li")
             .Filter(new() { HasText = "Corn tortillas" })
             .Locator(".shopping-item-quantity");

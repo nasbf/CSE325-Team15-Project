@@ -5,7 +5,7 @@ namespace Recipefy.Data;
 
 public class ShoppingListService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
-    private const string DefaultListName = "Shopping list";
+    private const string DefaultListName = "My shopping list";
 
     public async Task<List<RecipeIngredient>> GetRecipeIngredientsAsync(int recipeId)
     {
@@ -28,6 +28,31 @@ public class ShoppingListService(IDbContextFactory<ApplicationDbContext> dbFacto
             .ThenInclude(item => item.Ingredient)
             .OrderBy(list => list.Name)
             .ToListAsync();
+    }
+
+    public async Task<bool> RenameAsync(int listId, string userId, string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var trimmedName = name.Trim();
+        if (trimmedName.Length > 150)
+        {
+            throw new ArgumentOutOfRangeException(nameof(name), "Shopping list names cannot exceed 150 characters.");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var shoppingList = await db.ShoppingLists
+            .FirstOrDefaultAsync(list => list.Id == listId && list.OwnerId == userId);
+
+        if (shoppingList is null)
+        {
+            return false;
+        }
+
+        shoppingList.Name = trimmedName;
+        await db.SaveChangesAsync();
+        return true;
     }
 
     public async Task<int> AddRecipeIngredientsAsync(

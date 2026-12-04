@@ -222,7 +222,7 @@ public class ShoppingListTests : RecipeTestBase
 
         await Page.GetByRole(AriaRole.Link, new() { Name = "View shopping list" }).ClickAsync();
         await Expect(Page).ToHaveURLAsync(UrlEndingWith("/shopping-list"));
-        await Expect(Page.Locator(".shopping-list-card > header h2")).ToHaveTextAsync("Shopping list");
+        await Expect(Page.Locator(".shopping-list-card > header h2")).ToHaveTextAsync("My shopping list");
         await Expect(Page.Locator(".shopping-list-card > header span")).ToHaveTextAsync("5 items");
         await ExpectListAsync(OnePortion.Where(item => item.Name != "Egg").ToArray());
     }
