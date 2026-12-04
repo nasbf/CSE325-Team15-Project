@@ -8,6 +8,7 @@ public static class MockRecipes
     public static IReadOnlyList<RecipeView> All { get; } =
     [
         new(
+            Id: 1,
             Slug: "lemon-ricotta-pasta",
             Title: "Lemon ricotta pasta",
             Image: "/recipes/hero-pasta.png",
@@ -38,6 +39,7 @@ public static class MockRecipes
             "Tear over the basil, finish with extra parmesan and black pepper, and serve warm."
             ]),
         new(
+            Id: 2,
             Slug: "miso-salmon-bowl",
             Title: "Miso salmon bowl",
             Image: "/recipes/salmon-bowl.png",
@@ -67,6 +69,7 @@ public static class MockRecipes
             "Top with salmon and finish with sesame seeds, scallions, and any extra glaze."
             ]),
         new(
+            Id: 3,
             Slug: "green-goddess-grains",
             Title: "Green goddess grains",
             Image: "/recipes/green-salad.png",
@@ -96,6 +99,7 @@ public static class MockRecipes
             "Spoon into bowls and finish with the remaining dressing and extra herbs."
             ]),
         new(
+            Id: 4,
             Slug: "sunday-berry-pancakes",
             Title: "Sunday berry pancakes",
             Image: "/recipes/pancakes.png",
@@ -125,6 +129,7 @@ public static class MockRecipes
             "Serve warm with berries and maple syrup."
             ]),
         new(
+            Id: 5,
             Slug: "tomato-butter-bean-soup",
             Title: "Tomato & butter bean soup",
             Image: "/recipes/tomato-soup.png",

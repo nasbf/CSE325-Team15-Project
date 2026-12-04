@@ -2,6 +2,7 @@ namespace Recipefy.Models;
 
 /// <summary>What the recipe pages and cards show. Built from a saved <see cref="Recipe"/> or from the sample data.</summary>
 public record RecipeView(
+    int Id,
     string Slug,
     string Title,
     string? Image,
@@ -27,6 +28,7 @@ public record RecipeView(
     /// <param name="authorName">The owner's username, shown in the catalog.</param>
     /// <param name="isFavorite">Whether the person viewing it has hearted it.</param>
     public static RecipeView From(Recipe recipe, string? authorName = null, bool isFavorite = false) => new(
+        Id: recipe.Id,
         Slug: recipe.Slug,
         Title: recipe.Title,
         Image: recipe.ImageUrl,
