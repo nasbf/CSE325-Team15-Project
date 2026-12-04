@@ -1,0 +1,225 @@
+@page "/meal-planner"
+@using System.Globalization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject RecipeService Recipes
+@inject MealPlanService MealPlan
+
+<PageTitle>Meal planner — Recipefy</PageTitle>
+
+<AppShell Active="planner" Section="Meal planner" UserName="@userName" RecipeCount="@ownedCount">
+    <section class="welcome-row">
+        <div>
+            <div class="eyebrow"><Icon Name="CalendarDays" Size="13" /> PLAN YOUR WEEK</div>
+            <h1>Meal planner</h1>
+            <p class="welcome-sub">Pick something good for every meal.</p>
+        </div>
+        <div class="planner-nav" role="group" aria-label="Choose a week">
+            <button type="button" class="planner-nav-button" aria-label="Previous week" @onclick="() => ChangeWeek(-1)"><Icon Name="ArrowLeft" Size="15" /></button>
+            <span class="planner-range" aria-live="polite">@RangeLabel</span>
+            <button type="button" class="planner-nav-button" aria-label="Next week" @onclick="() => ChangeWeek(1)"><Icon Name="ArrowRight" Size="15" /></button>
+            <button type="button" class="planner-today" @onclick="GoToThisWeek">This week</button>
+        </div>
+    </section>
+
+    <section class="planner-grid" aria-label="Weekly meal plan">
+        @foreach (var day in Days)
+        {
+            <article class="planner-day @(day == today ? "today" : null)" data-date="@day.ToString("yyyy-MM-dd", Inv)">
+                <header class="planner-day-head"><strong>@day.ToString("ddd", Inv)</strong><span>@day.ToString("MMM d", Inv)</span></header>
+                @foreach (var slot in MealSlots.All)
+                {
+                    var meal = MealFor(day, slot);
+                    var place = $"{slot.DisplayName()} on {DayName(day)}";
+                    <div class="planner-slot" data-slot="@slot">
+                        <span class="planner-slot-label">@slot.DisplayName()</span>
+                        @if (meal is null)
+                        {
+                            <button type="button" class="planner-add" aria-label="@($"Add recipe to {place}")" @onclick="() => OpenPicker(day, slot)"><Icon Name="Plus" Size="14" /> Add recipe</button>
+                        }
+                        else
+                        {
+                            <div class="planner-meal">
+                                <a class="planner-meal-title" href="/recipes/@meal.Recipe.Slug">@meal.Recipe.Title</a>
+                                <span class="planner-meal-actions">
+                                    <button type="button" aria-label="@($"Change recipe for {place}")" @onclick="() => OpenPicker(day, slot)"><Icon Name="Pencil" Size="13" /></button>
+                                    <button type="button" aria-label="@($"Remove recipe from {place}")" @onclick="() => Remove(day, slot)"><Icon Name="Trash2" Size="13" /></button>
+                                </span>
+                            </div>
+                        }
+                    </div>
+                }
+            </article>
+        }
+    </section>
+
+    @if (pickerOpen)
+    {
+        <div class="picker-backdrop" @onclick="ClosePicker"></div>
+        <div class="picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+            <header class="picker-head">
+                <div>
+                    <h2 id="picker-title">Choose a recipe</h2>
+                    <p>@pickerSlot.DisplayName() · @DayName(pickerDate)</p>
+                </div>
+                <button type="button" class="picker-close" aria-label="Close" @onclick="ClosePicker"><Icon Name="X" Size="16" /></button>
+            </header>
+            @if (pickable.Count == 0)
+            {
+                <div class="empty-state picker-empty">
+                    <div class="empty-icon"><Icon Name="BookOpen" Size="22" /></div>
+                    <h3>No recipes to choose from yet</h3>
+                    <p>You can plan your own recipes and the ones you have hearted.</p>
+                    <a href="/recipes/new">Add a recipe →</a> <a href="/catalog">Browse the catalog →</a>
+                </div>
+            }
+            else
+            {
+                <label class="search-box picker-search"><Icon Name="Search" Size="16" /><input aria-label="Search your recipes" placeholder="Find a recipe..." @bind="pickerSearch" @bind:event="oninput" /></label>
+                @if (!PickerItems.Any())
+                {
+                    <p class="picker-none">No recipes match that search.</p>
+                }
+                else
+                {
+                    <ul class="picker-list">
+                        @foreach (var item in PickerItems)
+                        {
+                            <li>
+                                <button type="button" class="picker-item" aria-label="@($"Choose {item.Title}")" @onclick="() => Choose(item)">
+                                    <span class="picker-thumb">
+                                        @if (!string.IsNullOrEmpty(item.Image))
+                                        {
+                                            <img src="@item.Image" alt="" loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            <Icon Name="ChefHat" Size="18" />
+                                        }
+                                    </span>
+                                    <span class="picker-text">
+                                        <strong>@item.Title</strong>
+                                        <small>@item.Category · @Origin(item)</small>
+                                    </span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+        </div>
+    }
+</AppShell>
+
+@code {
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    private string userName = string.Empty;
+    private string? userId;
+    private int ownedCount;
+
+    private DateOnly today = DateOnly.FromDateTime(DateTime.Now);
+    private DateOnly weekStart;
+    private List<PlannedMeal> meals = [];
+
+    private List<RecipeView> pickable = [];
+    private bool pickerOpen;
+    private DateOnly pickerDate;
+    private MealSlot pickerSlot;
+    private string pickerSearch = string.Empty;
+
+    private IEnumerable<DateOnly> Days => Enumerable.Range(0, 7).Select(weekStart.AddDays);
+
+    private IEnumerable<RecipeView> PickerItems => pickable.Where(recipe =>
+        recipe.Title.Contains(pickerSearch.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    private string RangeLabel
+    {
+        get
+        {
+            var end = weekStart.AddDays(6);
+            if (weekStart.Year != end.Year) return $"{weekStart.ToString("MMM d, yyyy", Inv)} – {end.ToString("MMM d, yyyy", Inv)}";
+            if (weekStart.Month != end.Month) return $"{weekStart.ToString("MMM d", Inv)} – {end.ToString("MMM d, yyyy", Inv)}";
+            return $"{weekStart.ToString("MMM d", Inv)} – {end.Day}, {end.Year}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        if (user.Identity?.IsAuthenticated != true) return;
+
+        userName = user.Identity.Name ?? string.Empty;
+        userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        weekStart = MondayOf(today);
+
+        if (userId is null) return;
+        ownedCount = (await Recipes.GetOwnedAsync(userId)).Count;
+        await LoadMealsAsync();
+    }
+
+    private static DateOnly MondayOf(DateOnly date) => date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+
+    private static string DayName(DateOnly day) => day.ToString("dddd, MMM d", Inv);
+
+    private PlannedMeal? MealFor(DateOnly day, MealSlot slot) => meals.FirstOrDefault(meal => meal.Date == day && meal.Slot == slot);
+
+    private string Origin(RecipeView recipe) => recipe.OwnerId == userId
+        ? (recipe.IsFavorite ? "Yours · Favorite" : "Yours")
+        : "Favorite";
+
+    private async Task LoadMealsAsync()
+    {
+        if (userId is null) return;
+        meals = await MealPlan.GetWeekAsync(userId, weekStart);
+    }
+
+    private async Task ChangeWeek(int weeks)
+    {
+        weekStart = weekStart.AddDays(7 * weeks);
+        await LoadMealsAsync();
+    }
+
+    private async Task GoToThisWeek()
+    {
+        today = DateOnly.FromDateTime(DateTime.Now);
+        weekStart = MondayOf(today);
+        await LoadMealsAsync();
+    }
+
+    private async Task OpenPicker(DateOnly day, MealSlot slot)
+    {
+        if (userId is null) return;
+
+        // Your own recipes first, then other people's recipes you have hearted.
+        var owned = await Recipes.GetOwnedAsync(userId);
+        var favorites = await Recipes.GetFavoritesAsync(userId);
+        pickable = [.. owned, .. favorites.Where(recipe => recipe.OwnerId != userId)];
+
+        pickerDate = day;
+        pickerSlot = slot;
+        pickerSearch = string.Empty;
+        pickerOpen = true;
+    }
+
+    private void ClosePicker() => pickerOpen = false;
+
+    private async Task Choose(RecipeView recipe)
+    {
+        if (userId is null) return;
+
+        await MealPlan.SetMealAsync(userId, pickerDate, pickerSlot, recipe.Slug);
+        pickerOpen = false;
+        await LoadMealsAsync();
+    }
+
+    private async Task Remove(DateOnly day, MealSlot slot)
+    {
+        if (userId is null) return;
+
+        await MealPlan.RemoveMealAsync(userId, day, slot);
+        await LoadMealsAsync();
+    }
+}

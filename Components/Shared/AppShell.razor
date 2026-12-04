@@ -1,0 +1,75 @@
+@* The signed-in app frame: sidebar, top bar and page footer around a page's content. *@
+<main class="app-shell" id="home">
+    <aside class="sidebar">
+        <Brand Class="brand" IconName="CookingPot" IconSize="21" StrokeWidth="2.2" />
+        <div class="side-label">YOUR KITCHEN</div>
+        <nav class="side-nav" aria-label="Main navigation">
+            <a class="nav-item @(Active == "overview" ? "active" : null)" href="/dashboard" aria-label="Overview"><Icon Name="LayoutDashboard" Size="18" StrokeWidth="1.8" /><span>Overview</span></a>
+            <a class="nav-item" href="/dashboard" aria-label="My recipes"><Icon Name="BookOpen" Size="18" StrokeWidth="1.8" /><span>My recipes</span><span class="nav-count">@RecipeCount</span></a>
+            <a class="nav-item" href="/catalog" aria-label="Catalog"><Icon Name="Globe" Size="18" StrokeWidth="1.8" /><span>Catalog</span></a>
+            <a class="nav-item" href="/shopping-list" aria-label="Shopping list"><Icon Name="ListFilter" Size="18" StrokeWidth="1.8" /><span>Shopping list</span></a>
+            <a class="nav-item @(Active == "planner" ? "active" : null)" href="/meal-planner" aria-label="Meal planner"><Icon Name="CalendarDays" Size="18" StrokeWidth="1.8" /><span>Meal planner</span></a>
+            <a class="nav-item" href="/dashboard" aria-label="Collections"><Icon Name="Bookmark" Size="18" StrokeWidth="1.8" /><span>Collections</span></a>
+        </nav>
+        <div class="side-label collections-label">YOUR COLLECTIONS <button type="button" aria-label="Add collection" class="tiny-add"><Icon Name="Plus" Size="15" /></button></div>
+        <a class="collection-item" href="/dashboard" aria-label="Weeknight wins"><span class="collection-dot dot-orange"></span>Weeknight wins</a>
+        <a class="collection-item" href="/dashboard" aria-label="Fresh and green"><span class="collection-dot dot-green"></span>Fresh &amp; green</a>
+        <a class="collection-item" href="/dashboard" aria-label="Sweet things"><span class="collection-dot dot-pink"></span>Sweet things</a>
+        <div class="sidebar-spacer"></div>
+        <div class="weekly-card">
+            <div class="weekly-icon"><Icon Name="Sparkles" Size="16" /></div>
+            <p class="weekly-title">A little inspiration?</p>
+            <p class="weekly-copy">Get a fresh meal idea every week.</p>
+            <a href="/catalog">Explore ideas <span>↗</span></a>
+        </div>
+        @if (!string.IsNullOrEmpty(UserName))
+        {
+            <a class="profile-row" href="/">
+                <span class="avatar">@UserName[0].ToString().ToUpper()</span>
+                <span class="profile-copy">
+                    <strong>@UserName</strong>
+                    <small>Home cook</small>
+                </span>
+                <Icon Name="Ellipsis" Size="18" />
+            </a>
+        }
+    </aside>
+
+    <section class="main-area">
+        <header class="topbar">
+            <div class="breadcrumb">Your kitchen <span>/</span> <strong>@Section</strong></div>
+            <div class="top-actions">
+                <button type="button" class="icon-action" aria-label="Notifications"><Icon Name="Bell" Size="18" /><i></i></button>
+                <button type="button" class="help-button"><Icon Name="CircleHelp" Size="16" /> Help</button>
+                <form method="post" action="/sign-out" class="signout-form">
+                    <AntiforgeryToken />
+                    <button type="submit" class="signout-button"><Icon Name="LogOut" Size="16" /> Sign out</button>
+                </form>
+                @if (!string.IsNullOrEmpty(UserName))
+                {
+                    <span class="top-avatar">@UserName[0].ToString().ToUpper()</span>
+                }
+            </div>
+        </header>
+        <div class="content-wrap">
+            @ChildContent
+
+            <footer class="page-footer"><span>Made with care, and a little extra olive oil.</span><span>RECIPEFY <span class="brand-period">.</span> YOUR KITCHEN, YOUR WAY</span></footer>
+        </div>
+    </section>
+</main>
+
+@code {
+    /// <summary>Which sidebar item is highlighted: "overview" or "planner".</summary>
+    [Parameter] public string Active { get; set; } = "overview";
+
+    /// <summary>The last part of the breadcrumb, e.g. "Overview".</summary>
+    [Parameter] public string Section { get; set; } = "Overview";
+
+    [Parameter] public string UserName { get; set; } = "";
+
+    /// <summary>The number shown next to "My recipes".</summary>
+    [Parameter] public int RecipeCount { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -1,4 +1,7 @@
-<a class="@Class" href="@Href" aria-label="Recipefy home"><span class="@MarkClass"><Icon Name="@IconName" Size="@IconSize" StrokeWidth="@StrokeWidth" /></span><span>recipefy<span class="brand-period">.</span></span></a>
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<a class="@Class" href="@ResolvedHref" aria-label="Recipefy home"><span class="@MarkClass"><Icon Name="@IconName" Size="@IconSize" StrokeWidth="@StrokeWidth" /></span><span>recipefy<span class="brand-period">.</span></span></a>
 
 @code {
     [Parameter] public string Class { get; set; } = "auth-brand";
@@ -6,5 +9,17 @@
     [Parameter] public string IconName { get; set; } = "ChefHat";
     [Parameter] public int IconSize { get; set; } = 20;
     [Parameter] public double StrokeWidth { get; set; } = 2;
-    [Parameter] public string Href { get; set; } = "/";
+
+    /// <summary>Where the logo goes. Left empty, it goes to the dashboard when the user is signed in and to the landing page otherwise.</summary>
+    [Parameter] public string? Href { get; set; }
+
+    private bool signedIn;
+
+    private string ResolvedHref => Href ?? (signedIn ? "/dashboard" : "/");
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateProvider.GetAuthenticationStateAsync()).User;
+        signedIn = user.Identity?.IsAuthenticated == true;
+    }
 }

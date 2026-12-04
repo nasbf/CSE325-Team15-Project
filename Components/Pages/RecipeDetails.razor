@@ -99,12 +99,7 @@
                     }
                     else
                     {
-                        <ul class="ingredients-list">
-                            @foreach (var ingredient in recipe.Ingredients)
-                            {
-                                <li><span class="ingredient-bullet" aria-hidden="true"></span>@ingredient</li>
-                            }
-                        </ul>
+                        <IngredientList RecipeId="@recipe.Id" />
                     }
                     <div class="ingredient-tip"><span>GOOD TO KNOW</span><p>Gather and prep everything before you begin. Cooking feels easier when the little things are ready.</p></div>
                 </div>
