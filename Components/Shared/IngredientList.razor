@@ -10,6 +10,16 @@
 {
     <p role="status">Loading ingredients...</p>
 }
+else if (_ingredients.Count == 0 && Fallback.Count > 0)
+{
+    // Recipes written in the form only have a plain list of lines, so there is nothing to tick off.
+    <ul class="ingredients-list">
+        @foreach (var line in Fallback)
+        {
+            <li><span class="ingredient-bullet" aria-hidden="true"></span>@line</li>
+        }
+    </ul>
+}
 else if (_ingredients.Count == 0)
 {
     <p>No ingredients have been added to this recipe yet.</p>
@@ -119,6 +129,10 @@ else
 @code {
     [Parameter, EditorRequired]
     public int RecipeId { get; set; }
+
+    /// <summary>The recipe's own ingredient lines, shown when it has no structured ingredients saved.</summary>
+    [Parameter]
+    public IReadOnlyList<string> Fallback { get; set; } = [];
 
     private List<RecipeIngredient> _ingredients = [];
     private List<RecipeIngredient>? _uncheckedPreview;

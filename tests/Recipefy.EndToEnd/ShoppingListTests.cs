@@ -128,6 +128,17 @@ public class ShoppingListTests : RecipeTestBase
         await Expect(Page).ToHaveURLAsync(UrlEndingWith("/dashboard"));
     }
 
+    [Test]
+    public async Task A_sample_recipe_shows_its_own_ingredients_and_not_a_saved_recipes()
+    {
+        // Sample recipes aren't stored; their numbers must not pick up the ingredients of a saved recipe.
+        await GotoAsync("/recipes/lemon-ricotta-pasta");
+
+        await Expect(Page.Locator(".ingredients-list li").First).ToContainTextAsync("rigatoni");
+        await Expect(Page.Locator(".ingredients-panel")).Not.ToContainTextAsync("Corn tortillas");
+        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = MarkButton })).ToHaveCountAsync(0);
+    }
+
     // ---------- choosing what you already have ----------
 
     [Test]
