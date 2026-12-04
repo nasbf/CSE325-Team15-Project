@@ -99,7 +99,8 @@
                     }
                     else
                     {
-                        <IngredientList RecipeId="@recipe.Id" />
+                        @* Sample recipes aren't stored, and their ids would collide with real recipes, so they load nothing from the database. *@
+                        <IngredientList RecipeId="@(isSample ? 0 : recipe.Id)" Fallback="recipe.Ingredients" />
                     }
                     <div class="ingredient-tip"><span>GOOD TO KNOW</span><p>Gather and prep everything before you begin. Cooking feels easier when the little things are ready.</p></div>
                 </div>
