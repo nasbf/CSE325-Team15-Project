@@ -2,9 +2,11 @@
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
 @attribute [Authorize]
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ShoppingListService ShoppingLists
+@inject ILogger<ShoppingListPage> Logger
 
 <PageTitle>Shopping list — Recipefy</PageTitle>
 
@@ -27,7 +29,7 @@
         <section class="shopping-heading">
             <span class="create-eyebrow">YOUR KITCHEN</span>
             <h1>Shopping list</h1>
-            <p>Everything you need for what's cooking next.</p>
+            <p>Everything you need for what's cooking next, in a single place.</p>
         </section>
 
         @if (_isLoading)
@@ -53,9 +55,41 @@
                 {
                     <section class="shopping-list-card">
                         <header>
-                            <h2>@list.Name</h2>
+                            @if (_editingListId == list.Id)
+                            {
+                                <form class="shopping-list-name-form"
+                                      @onsubmit="() => SaveListNameAsync(list.Id)"
+                                      @onsubmit:preventDefault="true">
+                                    <input class="shopping-list-name-input"
+                                           aria-label="Shopping list name"
+                                           @bind="_editedListName"
+                                           maxlength="150"
+                                           required />
+                                    <button class="shopping-list-name-button shopping-list-name-save"
+                                            type="submit"
+                                            disabled="@_isSavingName">Save</button>
+                                    <button class="shopping-list-name-button shopping-list-name-cancel"
+                                            type="button"
+                                            @onclick="CancelEditingListName"
+                                            disabled="@_isSavingName">Cancel</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <div class="shopping-list-title">
+                                    <h2>@list.Name</h2>
+                                    <button class="shopping-list-name-button shopping-list-name-edit"
+                                            type="button"
+                                            aria-label="@($"Rename {list.Name}")"
+                                            @onclick="() => StartEditingListName(list)">Rename</button>
+                                </div>
+                            }
                             <span>@list.Items.Count item@(list.Items.Count == 1 ? "" : "s")</span>
                         </header>
+                        @if (_renameErrorListId == list.Id && !string.IsNullOrEmpty(_renameError))
+                        {
+                            <p role="alert" class="shopping-list-rename-error">@_renameError</p>
+                        }
                         @if (list.Items.Count == 0)
                         {
                             <p class="shopping-list-empty">This list has no items yet.</p>
@@ -93,6 +127,12 @@
     private List<Recipefy.Models.ShoppingList> _shoppingLists = [];
     private bool _isLoading = true;
     private string? _loadError;
+    private string? _userId;
+    private int? _editingListId;
+    private int? _renameErrorListId;
+    private string _editedListName = "";
+    private string? _renameError;
+    private bool _isSavingName;
 
     protected override async Task OnInitializedAsync()
     {
@@ -107,11 +147,89 @@
                 return;
             }
 
+            _userId = userId;
             _shoppingLists = await ShoppingLists.GetForUserAsync(userId);
         }
         finally
         {
             _isLoading = false;
+        }
+    }
+
+    private void StartEditingListName(Recipefy.Models.ShoppingList list)
+    {
+        _editingListId = list.Id;
+        _editedListName = list.Name;
+        _renameErrorListId = null;
+        _renameError = null;
+    }
+
+    private void CancelEditingListName()
+    {
+        _editingListId = null;
+        _renameErrorListId = null;
+        _renameError = null;
+    }
+
+    private async Task SaveListNameAsync(int listId)
+    {
+        if (_isSavingName)
+        {
+            return;
+        }
+
+        var name = _editedListName.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            _renameErrorListId = listId;
+            _renameError = "Enter a name for your shopping list.";
+            return;
+        }
+
+        if (name.Length > 150)
+        {
+            _renameErrorListId = listId;
+            _renameError = "Shopping list names cannot exceed 150 characters.";
+            return;
+        }
+
+        if (string.IsNullOrEmpty(_userId))
+        {
+            _renameErrorListId = listId;
+            _renameError = "We couldn't identify your account. Please sign in again.";
+            return;
+        }
+
+        _isSavingName = true;
+        _renameErrorListId = listId;
+        _renameError = null;
+
+        try
+        {
+            var wasRenamed = await ShoppingLists.RenameAsync(listId, _userId, name);
+            if (!wasRenamed)
+            {
+                _renameError = "We couldn't find that shopping list. Refresh the page and try again.";
+                return;
+            }
+
+            var list = _shoppingLists.FirstOrDefault(item => item.Id == listId);
+            if (list is not null)
+            {
+                list.Name = name;
+            }
+
+            _editingListId = null;
+            _renameErrorListId = null;
+        }
+        catch (DbUpdateException exception)
+        {
+            Logger.LogError(exception, "Could not rename shopping list {ShoppingListId} for user {UserId}.", listId, _userId);
+            _renameError = "We couldn't save the new name. Please try again.";
+        }
+        finally
+        {
+            _isSavingName = false;
         }
     }
 }
