@@ -43,6 +43,50 @@ public class SeedDataTests : RecipeTestBase
         await Expect(page).ToHaveURLAsync(UrlEndingWith("/dashboard"));
     }
 
+    /// <summary>Fails if any picture on the page didn't load (a broken address leaves it with no width).</summary>
+    private async Task ExpectPicturesLoadedAsync(IPage? page = null)
+    {
+        page ??= Page;
+        await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
+        var pictures = await page.EvaluateAsync<string[]>(
+            "() => Array.from(document.images).map(image => (image.complete && image.naturalWidth > 0 ? 'ok ' : 'BROKEN ') + image.getAttribute('src'))");
+
+        Assert.That(pictures, Is.Not.Empty, "the page shows no pictures at all");
+        Assert.That(pictures.Where(picture => picture.StartsWith("BROKEN")), Is.Empty);
+    }
+
+    [Test]
+    public async Task The_landing_page_picture_loads()
+    {
+        await GotoAsync("/");
+
+        await ExpectPicturesLoadedAsync();
+    }
+
+    [Test]
+    public async Task The_dashboard_pictures_load()
+    {
+        await SignInAsync(Mauricio);
+
+        await ExpectPicturesLoadedAsync();
+    }
+
+    [Test]
+    public async Task The_catalog_pictures_load()
+    {
+        await GotoAsync("/catalog");
+
+        await ExpectPicturesLoadedAsync();
+    }
+
+    [Test]
+    public async Task A_sample_recipe_page_picture_loads()
+    {
+        await GotoAsync("/recipes/lemon-ricotta-pasta");
+
+        await ExpectPicturesLoadedAsync();
+    }
+
     [TestCase(Santi)]
     [TestCase(Mauricio)]
     [TestCase(Lmvt)]
