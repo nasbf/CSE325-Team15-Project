@@ -93,15 +93,8 @@
                 <div class="ingredients-panel">
                     <div class="recipe-section-heading"><span>01</span><h2>What you'll need</h2></div>
                     <p class="section-note">A little prep, a lot of delicious.</p>
-                    @if (recipe.Ingredients.Count == 0)
-                    {
-                        <p class="section-note">No ingredients listed yet.</p>
-                    }
-                    else
-                    {
-                        @* Sample recipes aren't stored, and their ids would collide with real recipes, so they load nothing from the database. *@
-                        <IngredientList RecipeId="@(isSample ? 0 : recipe.Id)" Fallback="recipe.Ingredients" />
-                    }
+                    @* Sample recipes aren't stored, and their ids would collide with real recipes, so they load nothing from the database. *@
+                    <IngredientList RecipeId="@(isSample ? 0 : recipe.Id)" Fallback="recipe.Ingredients" />
                     <div class="ingredient-tip"><span>GOOD TO KNOW</span><p>Gather and prep everything before you begin. Cooking feels easier when the little things are ready.</p></div>
                 </div>
                 <div class="instructions-panel">

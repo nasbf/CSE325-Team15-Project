@@ -10,19 +10,9 @@
 {
     <p role="status">Loading ingredients...</p>
 }
-else if (_ingredients.Count == 0 && Fallback.Count > 0)
-{
-    // Recipes written in the form only have a plain list of lines, so there is nothing to tick off.
-    <ul class="ingredients-list">
-        @foreach (var line in Fallback)
-        {
-            <li><span class="ingredient-bullet" aria-hidden="true"></span>@line</li>
-        }
-    </ul>
-}
 else if (_ingredients.Count == 0)
 {
-    <p>No ingredients have been added to this recipe yet.</p>
+    <p>No ingredients listed yet.</p>
 }
 else
 {
@@ -39,7 +29,10 @@ else
                                @onchange="args => SetAlreadyHave(ingredient.Id, args.Value)" />
                         <span>
                             @ingredient.DisplayText
-                            <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                            @if (!string.Equals(ingredient.DisplayText, ingredient.Ingredient.Name, StringComparison.OrdinalIgnoreCase))
+                            {
+                                <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                            }
                         </span>
                     </label>
                 }
@@ -48,7 +41,10 @@ else
                     <span class="ingredient-bullet" aria-hidden="true"></span>
                     <span>
                         @ingredient.DisplayText
-                        <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                        @if (!string.Equals(ingredient.DisplayText, ingredient.Ingredient.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                        }
                     </span>
                 }
             </li>
@@ -73,7 +69,10 @@ else
                             <span class="ingredient-bullet" aria-hidden="true"></span>
                             <span>
                                 @ingredient.DisplayText
-                                <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                                @if (!string.Equals(ingredient.DisplayText, ingredient.Ingredient.Name, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <small class="ingredient-canonical-name">@ingredient.Ingredient.Name</small>
+                                }
                             </span>
                         </li>
                     }
@@ -164,7 +163,14 @@ else
             ? user.FindFirstValue(ClaimTypes.NameIdentifier)
             : null;
 
-        _ingredients = await ShoppingLists.GetRecipeIngredientsAsync(RecipeId);
+        _ingredients = RecipeId == 0
+            ? Fallback.Select((displayText, index) => new RecipeIngredient
+            {
+                Id = -(index + 1),
+                DisplayText = displayText,
+                Ingredient = new Ingredient { Name = displayText }
+            }).ToList()
+            : await ShoppingLists.GetRecipeIngredientsAsync(RecipeId);
 
         _alreadyHave.Clear();
         _uncheckedPreview = null;
@@ -226,10 +232,14 @@ else
 
         try
         {
-            var addedCount = await ShoppingLists.AddRecipeIngredientsAsync(
-                _userId,
-                RecipeId,
-                _uncheckedPreview.Select(item => item.Id).ToArray());
+            var addedCount = RecipeId == 0
+                ? await ShoppingLists.AddTextIngredientsAsync(
+                    _userId,
+                    _uncheckedPreview.Select(item => item.DisplayText).ToArray())
+                : await ShoppingLists.AddRecipeIngredientsAsync(
+                    _userId,
+                    RecipeId,
+                    _uncheckedPreview.Select(item => item.Id).ToArray());
             _saveMessage = $"{addedCount} ingredient{(addedCount == 1 ? "" : "s")} added to your shopping list.";
         }
         catch (UnauthorizedAccessException exception)

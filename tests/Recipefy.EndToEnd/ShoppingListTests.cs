@@ -129,14 +129,29 @@ public class ShoppingListTests : RecipeTestBase
     }
 
     [Test]
-    public async Task A_sample_recipe_shows_its_own_ingredients_and_not_a_saved_recipes()
+    public async Task A_sample_recipe_shows_its_own_ingredients_and_can_be_shopped()
     {
-        // Sample recipes aren't stored; their numbers must not pick up the ingredients of a saved recipe.
         await GotoAsync("/recipes/lemon-ricotta-pasta");
 
         await Expect(Page.Locator(".ingredients-list li").First).ToContainTextAsync("rigatoni");
         await Expect(Page.Locator(".ingredients-panel")).Not.ToContainTextAsync("Corn tortillas");
-        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = MarkButton })).ToHaveCountAsync(0);
+        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = MarkButton })).ToBeVisibleAsync();
+    }
+
+    [Test]
+    public async Task A_sample_recipe_saves_its_text_ingredients_to_the_shopping_list()
+    {
+        await SignedInCookAsync();
+        await GotoAsync("/recipes/lemon-ricotta-pasta");
+
+        await Page.GetByRole(AriaRole.Button, new() { Name = MarkButton }).ClickAsync();
+        await ShowUnchecked(Page, 8).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = AddButton }).ClickAsync();
+        await Expect(Page.GetByRole(AriaRole.Status)).ToContainTextAsync("8 ingredients added");
+
+        await GotoAsync("/shopping-list");
+        await Expect(Page.Locator(".shopping-item-name")).ToHaveCountAsync(8);
+        await Expect(Page.Locator(".shopping-item-name").Filter(new() { HasText = "12 oz rigatoni or your favorite short pasta" })).ToHaveCountAsync(1);
     }
 
     // ---------- choosing what you already have ----------

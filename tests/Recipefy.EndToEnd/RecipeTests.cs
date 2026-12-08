@@ -40,6 +40,26 @@ public class RecipeTests : RecipeTestBase
     }
 
     [Test]
+    public async Task Ingredients_from_a_new_recipe_can_be_saved_to_the_shopping_list()
+    {
+        await RegisterAndSignInAsync(TestUser.New());
+        var draft = RecipeDraft.New("Oat porridge", "Breakfast") with
+        {
+            Ingredients = ["2 cups rolled oats", "1 cup milk"],
+        };
+
+        await CreateRecipeAsync(draft);
+
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Mark ingredients you already have" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Show unchecked ingredients (2)" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Add unchecked ingredients to shopping list" }).ClickAsync();
+        await Expect(Page.GetByRole(AriaRole.Status)).ToContainTextAsync("2 ingredients added");
+
+        await GotoAsync("/shopping-list");
+        await Expect(Page.Locator(".shopping-item-name")).ToHaveTextAsync(["2 cups rolled oats", "1 cup milk"]);
+    }
+
+    [Test]
     public async Task A_recipe_with_only_a_name_and_category_is_fine()
     {
         await RegisterAndSignInAsync(TestUser.New());

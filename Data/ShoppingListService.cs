@@ -18,6 +18,46 @@ public class ShoppingListService(IDbContextFactory<ApplicationDbContext> dbFacto
             .ToListAsync();
     }
 
+    public async Task<int> AddTextIngredientsAsync(string userId, IReadOnlyCollection<string> ingredientTexts)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+        ArgumentNullException.ThrowIfNull(ingredientTexts);
+
+        var selectedTexts = ingredientTexts.Where(text => !string.IsNullOrWhiteSpace(text)).ToArray();
+        if (selectedTexts.Length == 0)
+        {
+            return 0;
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var shoppingList = await GetOrCreateShoppingListAsync(db, userId);
+        var ingredientsByName = new Dictionary<string, Ingredient>(StringComparer.Ordinal);
+
+        foreach (var text in selectedTexts)
+        {
+            if (!ingredientsByName.TryGetValue(text, out var ingredient))
+            {
+                ingredient = await db.Ingredients.SingleOrDefaultAsync(item => item.Name == text);
+                if (ingredient is null)
+                {
+                    ingredient = new Ingredient { Name = text };
+                    db.Ingredients.Add(ingredient);
+                }
+
+                ingredientsByName.Add(text, ingredient);
+            }
+
+            shoppingList.Items.Add(new ShoppingListItem
+            {
+                Ingredient = ingredient,
+                IsChecked = false
+            });
+        }
+
+        await db.SaveChangesAsync();
+        return selectedTexts.Length;
+    }
+
     public async Task<List<ShoppingList>> GetForUserAsync(string userId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -85,21 +125,7 @@ public class ShoppingListService(IDbContextFactory<ApplicationDbContext> dbFacto
             throw new ArgumentException("All selected ingredients must belong to the requested recipe.", nameof(recipeIngredientIds));
         }
 
-        var shoppingList = await db.ShoppingLists
-            .Include(list => list.Items)
-            .Where(list => list.OwnerId == userId)
-            .OrderBy(list => list.Id)
-            .FirstOrDefaultAsync();
-
-        if (shoppingList is null)
-        {
-            shoppingList = new ShoppingList
-            {
-                Name = DefaultListName,
-                OwnerId = userId
-            };
-            db.ShoppingLists.Add(shoppingList);
-        }
+        var shoppingList = await GetOrCreateShoppingListAsync(db, userId);
 
         foreach (var recipeIngredient in selectedIngredients)
         {
@@ -129,6 +155,28 @@ public class ShoppingListService(IDbContextFactory<ApplicationDbContext> dbFacto
 
         await db.SaveChangesAsync();
         return selectedIngredients.Count;
+    }
+
+    private static async Task<ShoppingList> GetOrCreateShoppingListAsync(ApplicationDbContext db, string userId)
+    {
+        var shoppingList = await db.ShoppingLists
+            .Include(list => list.Items)
+            .Where(list => list.OwnerId == userId)
+            .OrderBy(list => list.Id)
+            .FirstOrDefaultAsync();
+
+        if (shoppingList is not null)
+        {
+            return shoppingList;
+        }
+
+        shoppingList = new ShoppingList
+        {
+            Name = DefaultListName,
+            OwnerId = userId
+        };
+        db.ShoppingLists.Add(shoppingList);
+        return shoppingList;
     }
 
     private static string? NormalizeUnit(string? unit)

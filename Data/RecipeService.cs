@@ -44,8 +44,19 @@ public class RecipeService(IDbContextFactory<ApplicationDbContext> dbFactory)
     public async Task<RecipeView?> GetVisibleAsync(string slug, string? viewerId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var recipes = db.Recipes.Where(recipe => recipe.Slug == slug && (recipe.IsPublic || recipe.OwnerId == viewerId));
-        return (await ToViewsAsync(db, recipes, viewerId)).FirstOrDefault();
+        var recipe = await db.Recipes
+            .Include(recipe => recipe.RecipeIngredients)
+            .FirstOrDefaultAsync(recipe =>
+                recipe.Slug == slug && (recipe.IsPublic || recipe.OwnerId == viewerId));
+        if (recipe is null)
+        {
+            return null;
+        }
+
+        // Older recipes only stored plain text; materialize it for the ingredient component's shopping-list actions.
+        await SynchronizeIngredientsAsync(db, recipe);
+        await db.SaveChangesAsync();
+        return (await ToViewsAsync(db, db.Recipes.Where(item => item.Id == recipe.Id), viewerId)).FirstOrDefault();
     }
 
     /// <summary>The recipe entity (used by the edit page, which checks the owner itself).</summary>
@@ -64,6 +75,7 @@ public class RecipeService(IDbContextFactory<ApplicationDbContext> dbFactory)
         Apply(recipe, input);
 
         db.Recipes.Add(recipe);
+        await SynchronizeIngredientsAsync(db, recipe);
         await db.SaveChangesAsync();
         return recipe.Slug;
     }
@@ -73,10 +85,13 @@ public class RecipeService(IDbContextFactory<ApplicationDbContext> dbFactory)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
 
-        var recipe = await db.Recipes.FirstOrDefaultAsync(r => r.Slug == slug && r.OwnerId == ownerId);
+        var recipe = await db.Recipes
+            .Include(recipe => recipe.RecipeIngredients)
+            .FirstOrDefaultAsync(recipe => recipe.Slug == slug && recipe.OwnerId == ownerId);
         if (recipe is null) return false;
 
         Apply(recipe, input);
+        await SynchronizeIngredientsAsync(db, recipe);
         await db.SaveChangesAsync();
         return true;
     }
@@ -148,6 +163,46 @@ public class RecipeService(IDbContextFactory<ApplicationDbContext> dbFactory)
         recipe.IsPublic = input.IsPublic;
         recipe.Ingredients = Clean(input.Ingredients);
         recipe.Instructions = Clean(input.Instructions);
+    }
+
+    private static async Task SynchronizeIngredientsAsync(ApplicationDbContext db, Recipe recipe)
+    {
+        var unmatched = recipe.RecipeIngredients.ToList();
+        var ingredientsByName = new Dictionary<string, Ingredient>(StringComparer.Ordinal);
+
+        foreach (var displayText in recipe.Ingredients)
+        {
+            var existing = unmatched.FirstOrDefault(item =>
+                string.Equals(item.DisplayText, displayText, StringComparison.Ordinal));
+            if (existing is not null)
+            {
+                unmatched.Remove(existing);
+                continue;
+            }
+
+            if (!ingredientsByName.TryGetValue(displayText, out var ingredient))
+            {
+                ingredient = await db.Ingredients.SingleOrDefaultAsync(item => item.Name == displayText);
+                if (ingredient is null)
+                {
+                    ingredient = new Ingredient { Name = displayText };
+                    db.Ingredients.Add(ingredient);
+                }
+
+                ingredientsByName.Add(displayText, ingredient);
+            }
+
+            recipe.RecipeIngredients.Add(new RecipeIngredient
+            {
+                Ingredient = ingredient,
+                DisplayText = displayText
+            });
+        }
+
+        if (unmatched.Count > 0)
+        {
+            db.RecipeIngredients.RemoveRange(unmatched);
+        }
     }
 
     private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();

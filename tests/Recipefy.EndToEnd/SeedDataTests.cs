@@ -148,6 +148,23 @@ public class SeedDataTests : RecipeTestBase
     }
 
     [Test]
+    public async Task A_legacy_recipe_with_text_ingredients_can_save_them_to_the_shopping_list()
+    {
+        await SignInAsync(Nasbf);
+        await GotoAsync("/recipes/arepas-con-queso");
+
+        await Expect(Page.Locator(".ingredients-list li")).ToHaveCountAsync(5);
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Mark ingredients you already have" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Show unchecked ingredients (5)" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Add unchecked ingredients to shopping list" }).ClickAsync();
+        await Expect(Page.GetByRole(AriaRole.Status)).ToContainTextAsync("5 ingredients added");
+
+        await GotoAsync("/shopping-list");
+        await Expect(Page.Locator(".shopping-item-name").Filter(new() { HasText = "2 cups pre-cooked white corn flour" })).ToHaveCountAsync(1);
+        await Expect(Page.Locator(".shopping-item-name").Filter(new() { HasText = "200 g mozzarella, sliced" })).ToHaveCountAsync(1);
+    }
+
+    [Test]
     public async Task A_cook_can_save_unchecked_ingredients_and_combine_matching_units()
     {
         await SignInAsync(Nasbf);
