@@ -19,6 +19,15 @@ public class AppInstance
 
     public async Task StartAsync(bool seed)
     {
+        // Point the tests at an already-running deployment instead of starting a local copy.
+        var remoteUrl = Environment.GetEnvironmentVariable("E2E_BASE_URL");
+        if (!string.IsNullOrWhiteSpace(remoteUrl))
+        {
+            BaseUrl = remoteUrl.TrimEnd('/');
+            await WaitUntilReadyAsync();
+            return;
+        }
+
         var projectDir = FindProjectDirectory();
         var appDll = Path.Combine(projectDir, "bin", BuildConfiguration, "net10.0", "CSE325-Team15-Project.dll");
         Assert.That(File.Exists(appDll), $"App build output not found: {appDll}");
@@ -48,6 +57,8 @@ public class AppInstance
 
     public void Stop()
     {
+        if (_databasePath == "") return; // pointed at a remote deployment: nothing was started locally
+
         if (_process is { HasExited: false })
         {
             _process.Kill(entireProcessTree: true);
@@ -67,9 +78,9 @@ public class AppInstance
 
         while (DateTime.UtcNow < deadline)
         {
-            if (_process!.HasExited)
+            if (_process is { HasExited: true })
             {
-                Assert.Fail($"The app exited during startup (code {_process.ExitCode}).{Environment.NewLine}{Output()}");
+                Assert.Fail($"The app exited during startup (code {_process!.ExitCode}).{Environment.NewLine}{Output()}");
             }
 
             try
